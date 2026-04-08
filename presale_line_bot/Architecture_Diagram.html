@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Presale Bot Architecture</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+
+  .header { text-align: center; padding: 40px 20px 20px; }
+  .header h1 { font-size: 26px; font-weight: 800; color: #f8fafc; }
+  .header p  { color: #94a3b8; margin-top: 6px; font-size: 14px; }
+
+  /* FLOW DIAGRAM */
+  .flow-container { max-width: 1100px; margin: 0 auto; padding: 30px 20px; }
+
+  .flow-row { display: flex; align-items: center; justify-content: center; gap: 0; flex-wrap: nowrap; margin-bottom: 16px; }
+
+  .node {
+    border-radius: 14px; padding: 16px 18px; text-align: center;
+    min-width: 130px; max-width: 155px; position: relative; flex-shrink: 0;
+  }
+  .node-icon  { font-size: 28px; display: block; margin-bottom: 6px; }
+  .node-title { font-size: 12px; font-weight: 700; color: white; }
+  .node-sub   { font-size: 10px; color: rgba(255,255,255,0.65); margin-top: 3px; line-height: 1.4; }
+
+  .node-line  { background: #06b6d4; border: 2px solid #0e7490; }
+  .node-bot   { background: #7c3aed; border: 2px solid #6d28d9; }
+  .node-ai    { background: #ea580c; border: 2px solid #c2410c; }
+  .node-check { background: #16a34a; border: 2px solid #15803d; }
+  .node-api   { background: #1d4ed8; border: 2px solid #1e40af; }
+  .node-db    { background: #be185d; border: 2px solid #9d174d; }
+  .node-dash  { background: #0f766e; border: 2px solid #0d5e56; }
+  .node-gray  { background: #334155; border: 2px solid #475569; }
+
+  .arrow { font-size: 22px; color: #64748b; padding: 0 6px; flex-shrink: 0; }
+  .arrow-label { font-size: 9px; color: #64748b; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 4px; }
+
+  /* DETAILS SECTION */
+  .details-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; max-width: 1100px; margin: 10px auto 40px; padding: 0 20px; }
+  .detail-card { background: #1e293b; border-radius: 12px; padding: 18px; border-left: 4px solid #3b82f6; }
+  .detail-card.orange { border-color: #f97316; }
+  .detail-card.green  { border-color: #22c55e; }
+  .detail-card.purple { border-color: #a855f7; }
+  .detail-card.cyan   { border-color: #06b6d4; }
+  .detail-card.pink   { border-color: #ec4899; }
+  .dc-title  { font-size: 13px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+  .dc-step   { display: flex; gap: 10px; margin-bottom: 8px; align-items: flex-start; }
+  .dc-num    { background: #334155; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #94a3b8; flex-shrink: 0; margin-top: 1px; }
+  .dc-text   { font-size: 12px; color: #cbd5e1; line-height: 1.5; }
+  .dc-code   { background: #0f172a; border-radius: 6px; padding: 6px 10px; font-family: monospace; font-size: 11px; color: #7dd3fc; margin-top: 6px; }
+
+  /* CHAT SIMULATION */
+  .chat-section { max-width: 500px; margin: 0 auto 40px; padding: 0 20px; }
+  .chat-title { text-align: center; font-size: 14px; font-weight: 700; color: #94a3b8; margin-bottom: 16px; }
+  .chat-box { background: #1e293b; border-radius: 16px; padding: 16px; }
+  .chat-header { background: #06b6d4; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+  .chat-avatar { width: 36px; height: 36px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .chat-name { font-size: 13px; font-weight: 700; color: white; }
+  .chat-status { font-size: 10px; color: rgba(255,255,255,0.7); }
+  .msg { margin-bottom: 10px; display: flex; flex-direction: column; }
+  .msg.user { align-items: flex-end; }
+  .msg.bot  { align-items: flex-start; }
+  .bubble { padding: 8px 12px; border-radius: 12px; font-size: 12px; max-width: 85%; line-height: 1.5; }
+  .bubble.user { background: #075e54; color: white; border-bottom-right-radius: 4px; }
+  .bubble.bot  { background: #262d35; color: #e2e8f0; border-bottom-left-radius: 4px; border: 1px solid #334155; }
+  .msg-time { font-size: 10px; color: #64748b; margin-top: 3px; }
+
+  /* API ENDPOINTS TABLE */
+  .api-section { max-width: 1100px; margin: 0 auto 40px; padding: 0 20px; }
+  .api-title { font-size: 14px; font-weight: 700; color: #94a3b8; margin-bottom: 12px; text-align: center; }
+  .api-table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 12px; overflow: hidden; }
+  .api-table th { background: #334155; padding: 10px 14px; text-align: left; font-size: 11px; color: #94a3b8; text-transform: uppercase; }
+  .api-table td { padding: 10px 14px; border-bottom: 1px solid #334155; font-size: 12px; }
+  .api-table tr:last-child td { border: none; }
+  .method { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 800; }
+  .get    { background: #064e3b; color: #34d399; }
+  .post   { background: #1e3a5f; color: #60a5fa; }
+  .patch  { background: #4a1d3f; color: #f0abfc; }
+  .delete { background: #4c1d1d; color: #fca5a5; }
+  .endpoint { font-family: monospace; color: #7dd3fc; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🤖 Presale LINE Bot — System Architecture</h1>
+  <p>LINE Messaging API + Claude AI Verification Agent + Platform REST API</p>
+</div>
+
+<!-- MAIN FLOW DIAGRAM -->
+<div class="flow-container">
+
+  <!-- Row 1: Input Sources -->
+  <div style="text-align:center;font-size:11px;color:#64748b;margin-bottom:12px;text-transform:uppercase;letter-spacing:1px">Input Sources</div>
+  <div class="flow-row">
+    <div class="node node-gray"><span class="node-icon">👤</span><div class="node-title">Sales / Partner</div><div class="node-sub">ส่ง requirement ผ่าน LINE</div></div>
+    <div class="arrow">→</div>
+    <div class="node node-line"><span class="node-icon">💬</span><div class="node-title">LINE OA / Chat</div><div class="node-sub">ข้อความธรรมดา หรือ /new command</div></div>
+    <div class="arrow">→</div>
+    <div class="node node-bot"><span class="node-icon">🔗</span><div class="node-title">Webhook Server</div><div class="node-sub">FastAPI รับ event จาก LINE Platform</div></div>
+  </div>
+
+  <!-- Arrow down -->
+  <div style="text-align:center;font-size:24px;color:#475569;margin:4px 0">↓</div>
+
+  <!-- Row 2: AI Processing -->
+  <div style="text-align:center;font-size:11px;color:#64748b;margin-bottom:12px;text-transform:uppercase;letter-spacing:1px">AI Verification Layer</div>
+  <div class="flow-row">
+    <div class="node node-bot"><span class="node-icon">🧠</span><div class="node-title">Intent Detector</div><div class="node-sub">ตรวจสอบว่าเป็น project หรือไม่</div></div>
+    <div class="arrow">→</div>
+    <div class="node node-ai"><span class="node-icon">🤖</span><div class="node-title">Claude AI Agent</div><div class="node-sub">Extract structured data จาก text</div></div>
+    <div class="arrow">→</div>
+    <div class="node node-check"><span class="node-icon">✅</span><div class="node-title">Verify & Validate</div><div class="node-sub">ตรวจสอบ required fields & ความสมบูรณ์</div></div>
+    <div class="arrow">→</div>
+    <div class="node node-gray"><span class="node-icon">❓</span><div class="node-title">Ask Missing Info</div><div class="node-sub">ถามข้อมูลที่ขาดผ่าน LINE reply</div></div>
+  </div>
+
+  <!-- Arrow down -->
+  <div style="text-align:center;font-size:24px;color:#475569;margin:4px 0">↓</div>
+
+  <!-- Row 3: Confirm & Save -->
+  <div style="text-align:center;font-size:11px;color:#64748b;margin-bottom:12px;text-transform:uppercase;letter-spacing:1px">Confirmation & Storage</div>
+  <div class="flow-row">
+    <div class="node node-check"><span class="node-icon">📋</span><div class="node-title">Summary Preview</div><div class="node-sub">ส่งสรุปกลับให้ user ยืนยัน</div></div>
+    <div class="arrow-label"><span style="font-size:16px">→</span><span>ยืนยัน</span></div>
+    <div class="node node-api"><span class="node-icon">🚀</span><div class="node-title">POST to API</div><div class="node-sub">ส่ง JSON payload ไปที่ Platform API</div></div>
+    <div class="arrow">→</div>
+    <div class="node node-db"><span class="node-icon">🗄️</span><div class="node-title">Platform Database</div><div class="node-sub">บันทึก project + history log</div></div>
+    <div class="arrow">→</div>
+    <div class="node node-dash"><span class="node-icon">📊</span><div class="node-title">Presale Tracker</div><div class="node-sub">แสดงผลบน Dashboard & Pipeline</div></div>
+  </div>
+
+</div>
+
+<!-- DETAIL CARDS -->
+<div class="details-grid">
+
+  <div class="detail-card cyan">
+    <div class="dc-title">💬 LINE Integration</div>
+    <div class="dc-step"><div class="dc-num">1</div><div class="dc-text">สร้าง LINE Official Account และเปิดใช้ Messaging API ที่ LINE Developers Console</div></div>
+    <div class="dc-step"><div class="dc-num">2</div><div class="dc-text">ตั้ง Webhook URL ให้ชี้ไปที่ server ของเรา (ใช้ ngrok สำหรับ test local)</div></div>
+    <div class="dc-step"><div class="dc-num">3</div><div class="dc-text">Bot จะรับทุก text message และ route ตาม conversation state ของแต่ละ user</div></div>
+    <div class="dc-code">POST https://your-server.com/webhook</div>
+  </div>
+
+  <div class="detail-card orange">
+    <div class="dc-title">🤖 Claude AI Agent (ai_agent.py)</div>
+    <div class="dc-step"><div class="dc-num">1</div><div class="dc-text"><b>Extract:</b> ส่ง message ให้ Claude แปลงเป็น JSON (ชื่อโปรเจค, ลูกค้า, มูลค่า, deadline)</div></div>
+    <div class="dc-step"><div class="dc-num">2</div><div class="dc-text"><b>Verify:</b> ตรวจสอบ required fields: name, customer, desc — ถ้าขาดให้ถามเพิ่ม</div></div>
+    <div class="dc-step"><div class="dc-num">3</div><div class="dc-text"><b>Fill:</b> เมื่อ user ตอบ follow-up Claude จะ merge ข้อมูลใหม่เข้ากับข้อมูลเดิม</div></div>
+    <div class="dc-code">model: claude-3-5-haiku-20241022</div>
+  </div>
+
+  <div class="detail-card green">
+    <div class="dc-title">✅ Conversation Flow</div>
+    <div class="dc-step"><div class="dc-num">1</div><div class="dc-text"><b>idle →</b> รับ message, ตรวจว่าเป็น project ไหม (keyword detection)</div></div>
+    <div class="dc-step"><div class="dc-num">2</div><div class="dc-text"><b>collecting →</b> Extract data, ถ้าขาด required fields → ถามเพิ่ม</div></div>
+    <div class="dc-step"><div class="dc-num">3</div><div class="dc-text"><b>confirming →</b> ส่งสรุป รอ user ตอบ "ยืนยัน" หรือ "ยกเลิก"</div></div>
+    <div class="dc-step"><div class="dc-num">4</div><div class="dc-text"><b>saved →</b> POST ไปที่ Platform API, ส่ง project ID กลับ → กลับ idle</div></div>
+  </div>
+
+  <div class="detail-card purple">
+    <div class="dc-title">🚀 Platform REST API (platform_api.py)</div>
+    <div class="dc-step"><div class="dc-num">1</div><div class="dc-text">FastAPI server แยกต่างหาก รับ POST จาก LINE Bot และ GET จาก Tracker Dashboard</div></div>
+    <div class="dc-step"><div class="dc-num">2</div><div class="dc-text">ทุก request ต้องส่ง Bearer Token ใน Authorization header เพื่อ security</div></div>
+    <div class="dc-step"><div class="dc-num">3</div><div class="dc-step"><div class="dc-text">บันทึก project history log ทุกครั้งที่มีการเปลี่ยน phase หรือ status</div></div></div>
+    <div class="dc-code">Authorization: Bearer {PLATFORM_API_KEY}</div>
+  </div>
+
+  <div class="detail-card pink">
+    <div class="dc-title">🛠️ Setup Steps</div>
+    <div class="dc-step"><div class="dc-num">1</div><div class="dc-text"><code style="background:#0f172a;padding:2px 5px;border-radius:4px;font-size:11px;color:#7dd3fc">pip install -r requirements.txt</code></div></div>
+    <div class="dc-step"><div class="dc-num">2</div><div class="dc-text">Copy <code style="background:#0f172a;padding:2px 5px;border-radius:4px;font-size:11px;color:#7dd3fc">.env.example → .env</code> แล้วใส่ keys ทั้งหมด</div></div>
+    <div class="dc-step"><div class="dc-num">3</div><div class="dc-text">Run Platform API: <code style="background:#0f172a;padding:2px 5px;border-radius:4px;font-size:11px;color:#7dd3fc">python platform_api.py</code></div></div>
+    <div class="dc-step"><div class="dc-num">4</div><div class="dc-text">Run LINE Bot: <code style="background:#0f172a;padding:2px 5px;border-radius:4px;font-size:11px;color:#7dd3fc">python main.py</code> + ngrok/deploy</div></div>
+  </div>
+
+  <div class="detail-card" style="border-color:#f59e0b">
+    <div class="dc-title">⚡ Production Upgrade Path</div>
+    <div class="dc-step"><div class="dc-num">→</div><div class="dc-text">เปลี่ยน JSON file เป็น <b>PostgreSQL</b> หรือ <b>MongoDB Atlas</b></div></div>
+    <div class="dc-step"><div class="dc-num">→</div><div class="dc-text">ใช้ <b>Redis</b> แทน dict สำหรับ conversation_states (robe multi-process)</div></div>
+    <div class="dc-step"><div class="dc-num">→</div><div class="dc-text">Deploy บน <b>Railway / Render / AWS Lambda</b> + Webhook HTTPS</div></div>
+    <div class="dc-step"><div class="dc-num">→</div><div class="dc-text">เพิ่ม <b>LINE Flex Message</b> สำหรับ UI ที่สวยงามกว่า text</div></div>
+  </div>
+
+</div>
+
+<!-- CHAT SIMULATION -->
+<div class="chat-section">
+  <div class="chat-title">💬 ตัวอย่าง Conversation Flow</div>
+  <div class="chat-box">
+    <div class="chat-header">
+      <div class="chat-avatar">🤖</div>
+      <div><div class="chat-name">Presale Bot</div><div class="chat-status">● Online</div></div>
+    </div>
+
+    <div class="msg user">
+      <div class="bubble user">เพิ่งคุยกับ Krit มาครับ ลูกค้า Bangkok Hospital ต้องการทำ SOC + SIEM งบ 3 ล้านบาท deadline ส่ง proposal ปลายเดือนนี้</div>
+      <div class="msg-time">Somchai · 10:23</div>
+    </div>
+
+    <div class="msg bot">
+      <div class="bubble bot">🤖 กำลังวิเคราะห์ข้อมูลโปรเจค...</div>
+    </div>
+
+    <div class="msg bot">
+      <div class="bubble bot">
+        ✅ ข้อมูลที่ได้:<br>
+        📌 ชื่อโปรเจค : SOC + SIEM Setup<br>
+        🏢 ลูกค้า &nbsp;&nbsp;&nbsp;&nbsp; : Bangkok Hospital<br>
+        👤 Sales &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; : Krit<br>
+        💰 มูลค่า &nbsp;&nbsp;&nbsp;&nbsp; : 3,000,000 THB<br>
+        📅 Deadline : 30 เม.ย. 2026<br><br>
+        ⚠️ ยังขาดข้อมูล:<br>
+        • รายละเอียด Requirement<br><br>
+        กรุณาส่งข้อมูลที่ขาดมาเพิ่มเติมครับ
+      </div>
+      <div class="msg-time">Presale Bot · 10:23</div>
+    </div>
+
+    <div class="msg user">
+      <div class="bubble user">ต้องการ 24/7 SOC monitoring พร้อม SIEM deployment รองรับ PDPA compliance ครับ</div>
+      <div class="msg-time">Somchai · 10:24</div>
+    </div>
+
+    <div class="msg bot">
+      <div class="bubble bot">
+        📋 สรุปข้อมูลโปรเจค<br><br>
+        📌 SOC + SIEM Setup - Bangkok Hospital<br>
+        🏢 Bangkok Hospital Group<br>
+        💰 3,000,000 THB · 🎯 30%<br>
+        📊 Phase: Lead / Inquiry<br>
+        📅 Deadline: 30 เม.ย. 2026<br>
+        📝 24/7 SOC monitoring พร้อม SIEM, รองรับ PDPA<br><br>
+        ✅ ถูกต้องหรือไม่? ตอบ <b>ยืนยัน</b> หรือ <b>ยกเลิก</b>
+      </div>
+      <div class="msg-time">Presale Bot · 10:24</div>
+    </div>
+
+    <div class="msg user">
+      <div class="bubble user">ยืนยัน</div>
+      <div class="msg-time">Somchai · 10:24</div>
+    </div>
+
+    <div class="msg bot">
+      <div class="bubble bot">
+        ✅ บันทึกสำเร็จ!<br><br>
+        🆔 Project ID: a3f9b2<br>
+        📌 SOC + SIEM Setup - Bangkok Hospital<br>
+        🏢 Bangkok Hospital Group<br>
+        📊 Phase: Lead / Inquiry<br><br>
+        ดูโปรเจคทั้งหมดได้ที่ Presale Tracker 📋
+      </div>
+      <div class="msg-time">Presale Bot · 10:24</div>
+    </div>
+  </div>
+</div>
+
+<!-- API TABLE -->
+<div class="api-section">
+  <div class="api-title">📡 Platform API Endpoints</div>
+  <table class="api-table">
+    <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+    <tbody>
+      <tr><td><span class="method post">POST</span></td><td class="endpoint">/api/projects</td><td>Create new project (called by LINE Bot)</td></tr>
+      <tr><td><span class="method get">GET</span></td><td class="endpoint">/api/projects</td><td>List all projects (filter by phase/status)</td></tr>
+      <tr><td><span class="method get">GET</span></td><td class="endpoint">/api/projects/{id}</td><td>Get single project with full history</td></tr>
+      <tr><td><span class="method patch">PATCH</span></td><td class="endpoint">/api/projects/{id}/status</td><td>Update phase / status / win probability</td></tr>
+      <tr><td><span class="method delete">DELETE</span></td><td class="endpoint">/api/projects/{id}</td><td>Delete a project</td></tr>
+      <tr><td><span class="method get">GET</span></td><td class="endpoint">/api/dashboard</td><td>Pipeline summary: pipeline value, by-phase count</td></tr>
+      <tr><td><span class="method get">GET</span></td><td class="endpoint">/health</td><td>Health check</td></tr>
+    </tbody>
+  </table>
+</div>
+
+</body>
+</html>

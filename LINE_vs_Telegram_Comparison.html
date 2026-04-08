@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LINE vs Telegram — Presale Multi-Account System</title>
+<style>
+  :root { --bg:#0f172a;--s:#1e293b;--s2:#273548;--bd:#334155;--txt:#e2e8f0;--mu:#94a3b8;
+    --blue:#3b82f6;--green:#22c55e;--orange:#f97316;--red:#ef4444;--purple:#a855f7;--cyan:#06b6d4;--yellow:#eab308; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--txt);line-height:1.6}
+  .wrap{max-width:1100px;margin:0 auto;padding:40px 24px}
+
+  /* HEADER */
+  .hdr{text-align:center;margin-bottom:48px}
+  .hdr h1{font-size:30px;font-weight:800;color:#fff}
+  .hdr p{color:var(--mu);margin-top:8px;font-size:15px}
+  .verdict-banner{background:linear-gradient(135deg,#1d4ed8,#7c3aed);border-radius:16px;padding:20px 28px;margin-top:24px;display:flex;align-items:center;gap:16px}
+  .verdict-text{font-size:14px;color:rgba(255,255,255,0.9);line-height:1.6}
+  .verdict-text b{color:#fff;font-size:15px}
+
+  /* SIDE BY SIDE */
+  .compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:40px}
+  @media(max-width:720px){.compare-grid{grid-template-columns:1fr}}
+  .platform-card{background:var(--s);border-radius:16px;overflow:hidden;border:2px solid var(--bd)}
+  .platform-card.winner{border-color:#7c3aed}
+  .card-header{padding:20px 24px;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--bd)}
+  .card-logo{font-size:36px}
+  .card-name{font-size:20px;font-weight:800;color:#fff}
+  .card-tag{font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;margin-top:4px;display:inline-block}
+  .card-body{padding:20px 24px}
+  .winner-badge{background:#7c3aed;color:#fff;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;margin-left:auto}
+
+  /* CRITERIA ROWS */
+  .criteria-section{margin-bottom:40px}
+  .section-title{font-size:16px;font-weight:700;color:#fff;margin-bottom:16px;padding-bottom:8px;border-bottom:2px solid var(--bd);display:flex;align-items:center;gap:8px}
+  .criteria-row{background:var(--s);border-radius:12px;margin-bottom:10px;overflow:hidden;border:1px solid var(--bd)}
+  .cr-header{display:grid;grid-template-columns:220px 1fr 1fr;gap:0;background:var(--s2)}
+  .cr-label{padding:12px 16px;font-size:12px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.4px;border-right:1px solid var(--bd)}
+  .cr-cell{padding:12px 16px;font-size:13px;border-right:1px solid var(--bd)}
+  .cr-cell:last-child{border:none}
+  .cr-cell.win{background:rgba(124,58,237,0.08);color:#c4b5fd}
+  .score{display:inline-flex;gap:3px;margin-top:4px}
+  .dot-fill{width:8px;height:8px;border-radius:50%;background:var(--green)}
+  .dot-empty{width:8px;height:8px;border-radius:50%;background:var(--bd)}
+
+  /* ARCH DIAGRAM */
+  .arch-section{margin-bottom:40px}
+  .arch-card{background:var(--s);border-radius:16px;padding:24px;border:1px solid var(--bd);margin-bottom:16px}
+  .arch-title{font-size:14px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+  .flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--s2);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+  .box{background:var(--s);border-radius:8px;padding:8px 12px;font-size:11px;font-weight:600;border:1px solid var(--bd);text-align:center;white-space:nowrap}
+  .arrow{color:var(--mu);font-size:14px;flex-shrink:0}
+  .tag-new{background:rgba(34,197,94,0.15);color:#86efac;font-size:10px;padding:1px 6px;border-radius:4px;font-weight:700}
+  .code-sm{background:#0d1117;border-radius:8px;padding:12px 14px;font-family:monospace;font-size:12px;color:#7dd3fc;border:1px solid var(--bd);margin-top:8px;line-height:1.7;overflow-x:auto}
+  .comment{color:#6b7280}
+
+  /* MULTI-ACCOUNT DESIGN */
+  .ma-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:16px}
+  .ma-card{background:var(--s2);border-radius:10px;padding:14px 16px;border-left:3px solid}
+  .ma-icon{font-size:20px;margin-bottom:6px}
+  .ma-title{font-size:12px;font-weight:700;color:#fff}
+  .ma-desc{font-size:11px;color:var(--mu);margin-top:4px;line-height:1.5}
+
+  /* TABLE */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{background:var(--s2);padding:10px 14px;text-align:left;font-size:11px;text-transform:uppercase;color:var(--mu);border-bottom:1px solid var(--bd)}
+  td{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.04)}
+  tr:last-child td{border:none}
+  .yes{color:#86efac;font-weight:700}
+  .no{color:#fca5a5;font-weight:700}
+  .partial{color:#fbbf24;font-weight:700}
+
+  .alert{border-radius:8px;padding:12px 16px;margin:12px 0;font-size:13px;display:flex;gap:10px}
+  .alert-purple{background:rgba(124,58,237,0.1);border:1px solid rgba(124,58,237,0.3);color:#c4b5fd}
+  .alert-green{background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3);color:#86efac}
+  .alert-blue{background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);color:#93c5fd}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <h1>💬 LINE vs Telegram</h1>
+    <p>เปรียบเทียบสำหรับระบบ Presale Multi-Account — รองรับหลาย User แต่ละคนไม่เห็นข้อมูลกัน</p>
+    <div class="verdict-banner">
+      <div style="font-size:40px">🏆</div>
+      <div class="verdict-text">
+        <b>คำแนะนำ: ใช้ LINE เป็นหลัก + Architecture Multi-Account ด้วย userId isolation</b><br>
+        LINE เหมาะกว่าสำหรับบริบท B2B ไทย เพราะ Sales และ Partner ทุกคนมีอยู่แล้ว ไม่ต้องโน้มน้าวให้ย้าย Platform
+        แต่ถ้าทีมมีขนาดใหญ่และต้องการ features ขั้นสูง (Groups, Inline Keyboards, Multi-Bot per team) — Telegram เป็นตัวเลือกที่ดีกว่า
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDE BY SIDE CARDS -->
+  <div class="compare-grid">
+    <div class="platform-card">
+      <div class="card-header">
+        <div class="card-logo">💚</div>
+        <div><div class="card-name">LINE OA</div><div class="card-tag" style="background:rgba(34,197,94,0.15);color:#86efac">ครองตลาดไทย</div></div>
+      </div>
+      <div class="card-body">
+        <div style="font-size:13px;color:var(--mu);line-height:1.8">
+          ✅ Sales + Partner ทุกคนมีอยู่แล้ว<br>
+          ✅ เชื่อถือได้ในสายตาองค์กรไทย<br>
+          ✅ ไม่ต้อง install เพิ่ม<br>
+          ⚠️ Single bot = ต้องแยก data ด้วย userId<br>
+          ⚠️ API มี rate limit เข้มกว่า<br>
+          ⚠️ ต้องมี Business verification<br>
+          ❌ ไม่มี native "multi-bot per team" แบบง่าย
+        </div>
+      </div>
+    </div>
+    <div class="platform-card winner">
+      <div class="card-header">
+        <div class="card-logo">✈️</div>
+        <div><div class="card-name">Telegram Bot</div><div class="card-tag" style="background:rgba(124,58,237,0.15);color:#c4b5fd">Developer Friendly</div></div>
+        <div class="winner-badge">Dev Favorite</div>
+      </div>
+      <div class="card-body">
+        <div style="font-size:13px;color:var(--mu);line-height:1.8">
+          ✅ สร้าง Bot ได้ไม่จำกัดจำนวน (1 bot/team)<br>
+          ✅ API ฟรี ไม่มี rate limit เข้มงวด<br>
+          ✅ Inline Keyboards, Callback Buttons สวยงาม<br>
+          ✅ Groups + Channels สำหรับ team<br>
+          ✅ ไม่ต้อง verify business<br>
+          ⚠️ adoption ในไทยน้อยกว่า LINE<br>
+          ❌ ต้องโน้มน้าวให้ทีม install Telegram
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CRITERIA COMPARISON TABLE -->
+  <div class="criteria-section">
+    <div class="section-title">📊 เปรียบเทียบตาม Criteria หลัก</div>
+
+    <div class="criteria-row">
+      <div class="cr-header">
+        <div class="cr-label">Criteria</div>
+        <div class="cr-cell" style="font-weight:700;color:#fff">LINE OA</div>
+        <div class="cr-cell" style="font-weight:700;color:#fff">Telegram Bot</div>
+      </div>
+    </div>
+
+    <div class="criteria-row">
+      <div class="cr-header">
+        <div class="cr-label">User Adoption (TH)</div>
+        <div class="cr-cell win">🏆 สูงมาก — ทุกคนมีอยู่แล้ว<div class="score"><div class="dot-fill"></div><div class="dot-fill"></div><div class="dot-fill"></div><div class="dot-fill"></div><div class="dot-fill"></div></div></div>
+        <div class="cr-cell">ปานกลาง — ต้องติดตั้งใหม่<div class="score"><div class="dot-fill"></div><div class="dot-fill"></div><div class="dot-fill"></div><div class="dot-empty"></div><div class="dot-empty"></div></div></div>
+      </div>
+    </div>
+    <div class="criteria-row">
+      <div class="cr-header">
+        <div class="cr-label">Multi-Account / Bot</div>
+        <div class="cr-cell">1 OA = 1 webhook, แยก user ด้วย userId ใน code</div>
+        <div class="cr-cell win">🏆 สร้างหลาย Bot ได้ฟรี — 1 bot/team สะอาดกว่า</div>
+      </div>
+    </div>
+    <div class="criteria-row">
+      <div class="cr-header">
+        <div class="cr-label">Data Isolation</div>
+        <div class="cr-cell">ต้อง implement เอง (userId → ownerId)</div>
+        <div class="cr-cell win">🏆 แยก Bot = แยก data โดยธรรมชาติ</div>
+      </div>
+    </div>
+    <div class="criteria-row">
+      <div class="cr-header">
+        <div class="cr-label">Interactive UI</div>
+        <div class="cr-cell">Flex Message, Quick Reply (สวย แต่ complex)</div>
+        <div class="cr-cell win">🏆 Inline Keyboard, Callback Buttons (ง่ายกว่ามาก)</div>
+      </div>
+    </div>
+    <div class="criteria-row">
+      <div class="cr-header">
+        <div class="cr-label">API Cost & Limits</div>
+        <div class="cr-cell">Free tier มี message limit/month</div>
+        <div class="cr-cell win">🏆 ฟรีสมบูรณ์ ไม่มี message limit</div>
+      </div>
+    </div>
+    <div class="criteria-row">
+      <div class="cr-header">
+        <div class="cr-label">Setup Complexity</div>
+        <div class="cr-cell">ต้อง verify Business Account</div>
+        <div class="cr-cell win">🏆 สร้างได้ใน 2 นาทีผ่าน @BotFather</div>
+      </div>
+    </div>
+    <div class="criteria-row">
+      <div class="cr-header">
+        <div class="cr-label">Group/Team Chat</div>
+        <div class="cr-cell">LINE Group ได้ แต่ bot access จำกัด</div>
+        <div class="cr-cell win">🏆 Bot เข้า Group ได้เต็มรูปแบบ</div>
+      </div>
+    </div>
+    <div class="criteria-row">
+      <div class="cr-header">
+        <div class="cr-label">B2B Thailand Context</div>
+        <div class="cr-cell win">🏆 มาตรฐาน — ลูกค้า/Partner ใช้ LINE ทั้งหมด</div>
+        <div class="cr-cell">ดีสำหรับ internal team เท่านั้น</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MULTI-ACCOUNT ARCHITECTURE -->
+  <div class="arch-section">
+    <div class="section-title">🏗️ Multi-Account Architecture ที่แนะนำ</div>
+
+    <div class="alert alert-purple">🎯 <b>แนวทางที่ดีที่สุด:</b> ใช้ LINE เป็น Channel หลัก + ออกแบบ Platform API ให้รองรับ User Isolation ด้วย Role-Based Access Control (RBAC)</div>
+
+    <div class="ma-grid">
+      <div class="ma-card" style="border-color:#3b82f6">
+        <div class="ma-icon">👑</div>
+        <div class="ma-title">Admin (Presale Manager)</div>
+        <div class="ma-desc">เห็นโปรเจคของ <b>ทุกคน</b> ใน team, dashboard ภาพรวม, assign project ให้ user อื่นได้</div>
+      </div>
+      <div class="ma-card" style="border-color:#22c55e">
+        <div class="ma-icon">👤</div>
+        <div class="ma-title">User (Sales / Partner)</div>
+        <div class="ma-desc">เห็นเฉพาะโปรเจค <b>ของตัวเอง</b> หรือที่ถูก assign มา, ถาม query เฉพาะ scope ตัวเอง</div>
+      </div>
+      <div class="ma-card" style="border-color:#f97316">
+        <div class="ma-icon">👥</div>
+        <div class="ma-title">Team Member</div>
+        <div class="ma-desc">เห็นโปรเจคใน <b>team เดียวกัน</b>, ใช้สำหรับ co-ownership ระหว่าง sales + presale</div>
+      </div>
+      <div class="ma-card" style="border-color:#a855f7">
+        <div class="ma-icon">🔒</div>
+        <div class="ma-title">Data Isolation</div>
+        <div class="ma-desc">ทุก API query ถูก filter ด้วย <code>owner_id</code> อัตโนมัติ — ไม่มีทางเห็นข้อมูลข้ามกัน</div>
+      </div>
+    </div>
+
+    <!-- LINE Multi-Account Flow -->
+    <div class="arch-card">
+      <div class="arch-title">💚 LINE — Single Bot + User Isolation Flow</div>
+      <div class="flow">
+        <div class="box">User A ส่งข้อความ</div><div class="arrow">→</div>
+        <div class="box">LINE Webhook<br><small>userId: U123</small></div><div class="arrow">→</div>
+        <div class="box" style="border-color:#3b82f6;color:#93c5fd">User Auth<br><small>Map userId→account</small></div><div class="arrow">→</div>
+        <div class="box" style="border-color:#22c55e;color:#86efac">API Filter<br><small>WHERE owner=U123</small></div><div class="arrow">→</div>
+        <div class="box">Data ของ A เท่านั้น</div>
+      </div>
+      <div class="flow">
+        <div class="box">User B ส่งข้อความ</div><div class="arrow">→</div>
+        <div class="box">LINE Webhook<br><small>userId: U456</small></div><div class="arrow">→</div>
+        <div class="box" style="border-color:#3b82f6;color:#93c5fd">User Auth<br><small>Map userId→account</small></div><div class="arrow">→</div>
+        <div class="box" style="border-color:#22c55e;color:#86efac">API Filter<br><small>WHERE owner=U456</small></div><div class="arrow">→</div>
+        <div class="box">Data ของ B เท่านั้น</div>
+      </div>
+      <div class="alert alert-blue" style="margin-top:8px">ℹ️ Webhook เดียวกัน แต่ทุก request แนบ <code>owner_id</code> ไปด้วยเสมอ — ไม่มีทาง cross-contaminate</div>
+    </div>
+
+    <!-- Telegram Multi-Bot Flow -->
+    <div class="arch-card">
+      <div class="arch-title">✈️ Telegram — Multi-Bot per Team (Cleaner Separation)</div>
+      <div class="flow">
+        <div class="box">Sales Team Bot<br><small>@presale_sales_bot</small></div><div class="arrow">→</div>
+        <div class="box" style="border-color:#a855f7;color:#c4b5fd">Webhook A<br><small>/webhook/sales</small></div><div class="arrow">→</div>
+        <div class="box" style="border-color:#22c55e;color:#86efac">Projects<br><small>team=sales</small></div>
+      </div>
+      <div class="flow">
+        <div class="box">Partner Team Bot<br><small>@presale_partner_bot</small></div><div class="arrow">→</div>
+        <div class="box" style="border-color:#a855f7;color:#c4b5fd">Webhook B<br><small>/webhook/partner</small></div><div class="arrow">→</div>
+        <div class="box" style="border-color:#f97316;color:#fdba74">Projects<br><small>team=partner</small></div>
+      </div>
+      <div class="flow">
+        <div class="box">Admin Bot<br><small>@presale_admin_bot</small></div><div class="arrow">→</div>
+        <div class="box" style="border-color:#a855f7;color:#c4b5fd">Webhook Admin<br><small>/webhook/admin</small></div><div class="arrow">→</div>
+        <div class="box" style="border-color:#ef4444;color:#fca5a5">ALL Projects<br><small>no filter</small></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECOMMENDATION SUMMARY -->
+  <div style="background:var(--s);border-radius:16px;padding:24px;border:1px solid var(--bd)">
+    <div class="section-title">✅ สรุปคำแนะนำ</div>
+    <table>
+      <thead><tr><th>Scenario</th><th>แนะนำ</th><th>เหตุผล</th></tr></thead>
+      <tbody>
+        <tr><td>ทีมเล็ก (&lt;10 คน) ทุกคนในไทย</td><td><span class="yes">LINE OA</span></td><td>ทุกคนมีอยู่แล้ว ไม่ต้องเปลี่ยน habit</td></tr>
+        <tr><td>ทีมใหญ่ แบ่งเป็น department ชัดเจน</td><td><span class="yes">Telegram Multi-Bot</span></td><td>1 bot/team = clean isolation โดยธรรมชาติ</td></tr>
+        <tr><td>ต้องการ UI สวย ปุ่มกด Confirm/Cancel</td><td><span class="yes">Telegram</span></td><td>Inline Keyboard ง่ายกว่า LINE Flex Message มาก</td></tr>
+        <tr><td>Partner/ลูกค้าภายนอกต้องใช้ด้วย</td><td><span class="yes">LINE OA</span></td><td>ไม่ต้องโน้มน้าวให้ install app ใหม่</td></tr>
+        <tr><td>Internal team ล้วน + Dev resource มี</td><td><span class="yes">Telegram</span></td><td>API ดีกว่า ฟรีสมบูรณ์ ขยายง่าย</td></tr>
+      </tbody>
+    </table>
+    <div class="alert alert-green" style="margin-top:16px">
+      💡 <b>สำหรับระบบนี้:</b> ใช้ <b>LINE OA + Multi-Account isolation ด้วย userId</b> เพราะ Sales และ Partner ทุกคนมี LINE อยู่แล้ว
+      และระบบ Platform API รองรับ RBAC ได้สมบูรณ์ — ไม่ต้องขอให้ใครติดตั้ง App ใหม่
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

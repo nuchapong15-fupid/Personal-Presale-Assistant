@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VM Implementation Guide — Presale LINE Bot System</title>
+<style>
+  :root {
+    --bg: #0f172a; --surface: #1e293b; --surface2: #273548;
+    --border: #334155; --text: #e2e8f0; --muted: #94a3b8;
+    --blue: #3b82f6; --blue-d: #1d4ed8; --green: #22c55e;
+    --orange: #f97316; --red: #ef4444; --purple: #a855f7;
+    --cyan: #06b6d4; --yellow: #eab308;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+
+  /* LAYOUT */
+  .sidebar { position: fixed; top: 0; left: 0; width: 240px; height: 100vh; background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; padding: 20px 0; z-index: 100; }
+  .main { margin-left: 240px; padding: 40px 48px; max-width: 960px; }
+  @media(max-width:900px){ .sidebar { display:none; } .main { margin-left: 0; padding: 24px 20px; } }
+
+  /* SIDEBAR */
+  .sidebar-title { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; padding: 0 20px 12px; }
+  .sidebar-item { display: flex; align-items: center; gap: 10px; padding: 7px 20px; font-size: 12px; color: var(--muted); cursor: pointer; border-left: 3px solid transparent; transition: all .15s; text-decoration: none; }
+  .sidebar-item:hover { background: var(--surface2); color: var(--text); }
+  .sidebar-item.active { border-color: var(--blue); color: var(--blue); background: rgba(59,130,246,0.08); }
+  .sidebar-phase { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px; color: white; }
+
+  /* HEADER */
+  .doc-header { margin-bottom: 40px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+  .doc-title { font-size: 28px; font-weight: 800; color: white; }
+  .doc-subtitle { color: var(--muted); margin-top: 6px; font-size: 14px; }
+  .doc-meta { display: flex; gap: 20px; margin-top: 16px; flex-wrap: wrap; }
+  .meta-chip { display: flex; align-items: center; gap: 6px; background: var(--surface); padding: 5px 12px; border-radius: 20px; font-size: 12px; color: var(--muted); border: 1px solid var(--border); }
+
+  /* PHASE HEADER */
+  .phase-section { margin-bottom: 48px; scroll-margin-top: 24px; }
+  .phase-header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 2px solid var(--border); }
+  .phase-num { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; color: white; flex-shrink: 0; }
+  .phase-title { font-size: 20px; font-weight: 700; color: white; }
+  .phase-desc { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .phase-badge { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px; margin-left: auto; }
+
+  /* STEPS */
+  .step { background: var(--surface); border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; border: 1px solid var(--border); }
+  .step-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .step-num { width: 24px; height: 24px; border-radius: 6px; background: var(--blue-d); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: white; flex-shrink: 0; }
+  .step p { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+
+  /* CODE BLOCKS */
+  .code-block { position: relative; background: #0d1117; border-radius: 8px; margin: 10px 0; border: 1px solid var(--border); overflow: hidden; }
+  .code-label { background: var(--surface2); padding: 5px 12px; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .code-label .dot { width: 8px; height: 8px; border-radius: 50%; }
+  pre { padding: 14px 16px; font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 12px; line-height: 1.7; overflow-x: auto; }
+  .comment { color: #6b7280; }
+  .cmd { color: #7dd3fc; }
+  .str { color: #86efac; }
+  .kw { color: #c084fc; }
+  .val { color: #fb923c; }
+
+  /* ALERTS */
+  .alert { border-radius: 8px; padding: 12px 16px; margin: 12px 0; font-size: 13px; display: flex; gap: 10px; }
+  .alert-info    { background: rgba(59,130,246,0.1);  border: 1px solid rgba(59,130,246,0.3);  color: #93c5fd; }
+  .alert-warn    { background: rgba(249,115,22,0.1);  border: 1px solid rgba(249,115,22,0.3);  color: #fdba74; }
+  .alert-success { background: rgba(34,197,94,0.1);   border: 1px solid rgba(34,197,94,0.3);   color: #86efac; }
+  .alert-danger  { background: rgba(239,68,68,0.1);   border: 1px solid rgba(239,68,68,0.3);   color: #fca5a5; }
+
+  /* CHECKLIST */
+  .checklist { list-style: none; }
+  .checklist li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 13px; color: var(--muted); border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .checklist li:last-child { border: none; }
+  .checkbox { width: 16px; height: 16px; border: 2px solid var(--border); border-radius: 4px; flex-shrink: 0; margin-top: 2px; }
+
+  /* SPEC TABLE */
+  .spec-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 10px 0; }
+  .spec-table th { background: var(--surface2); text-align: left; padding: 9px 14px; font-size: 11px; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .spec-table td { padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .spec-table tr:last-child td { border: none; }
+  .tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .tag-req { background: rgba(239,68,68,0.15); color: #fca5a5; }
+  .tag-opt { background: rgba(34,197,94,0.12); color: #86efac; }
+  .tag-rec { background: rgba(59,130,246,0.12); color: #93c5fd; }
+
+  /* ARCH MINI */
+  .arch-mini { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--surface2); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+  .arch-box { background: var(--surface); border-radius: 8px; padding: 8px 12px; text-align: center; font-size: 11px; font-weight: 600; border: 1px solid var(--border); }
+  .arch-arrow { color: var(--muted); font-size: 16px; }
+
+  /* PORT TABLE */
+  .port-row { display: flex; gap: 12px; margin-bottom: 8px; align-items: center; font-size: 13px; }
+  .port-num { background: rgba(59,130,246,0.15); color: #93c5fd; padding: 2px 10px; border-radius: 6px; font-family: monospace; font-weight: 700; width: 80px; text-align: center; flex-shrink: 0; }
+
+  /* DIVIDER */
+  hr { border: none; border-top: 1px solid var(--border); margin: 32px 0; }
+
+  /* OVERVIEW CARDS */
+  .phase-overview { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 40px; }
+  .ov-card { background: var(--surface); border-radius: 10px; padding: 14px 16px; border: 1px solid var(--border); border-top: 3px solid; }
+  .ov-num  { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .ov-title { font-size: 13px; font-weight: 700; margin-top: 4px; color: white; }
+  .ov-time { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* FILE TREE */
+  .file-tree { background: #0d1117; border-radius: 8px; padding: 16px; border: 1px solid var(--border); font-family: monospace; font-size: 12px; line-height: 1.8; }
+  .ft-dir  { color: #7dd3fc; }
+  .ft-file { color: #e2e8f0; }
+  .ft-note { color: #6b7280; }
+
+  /* VERIFY STEPS */
+  .verify-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .verify-item:last-child { border: none; }
+  .verify-icon { font-size: 16px; flex-shrink: 0; }
+
+  h3 { font-size: 14px; font-weight: 700; color: var(--text); margin: 16px 0 8px; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sidebar-title">Implementation Phases</div>
+  <a class="sidebar-item" href="#overview">📋 Overview</a>
+  <a class="sidebar-item" href="#phase0"><span class="sidebar-phase" style="background:#475569">0</span> VM Preparation</a>
+  <a class="sidebar-item" href="#phase1"><span class="sidebar-phase" style="background:#1d4ed8">1</span> Install Docker</a>
+  <a class="sidebar-item" href="#phase2"><span class="sidebar-phase" style="background:#0891b2">2</span> Project Files</a>
+  <a class="sidebar-item" href="#phase3"><span class="sidebar-phase" style="background:#7c3aed">3</span> Dockerize</a>
+  <a class="sidebar-item" href="#phase4"><span class="sidebar-phase" style="background:#b45309">4</span> Config (.env)</a>
+  <a class="sidebar-item" href="#phase5"><span class="sidebar-phase" style="background:#0f766e">5</span> Nginx + SSL</a>
+  <a class="sidebar-item" href="#phase6"><span class="sidebar-phase" style="background:#be185d">6</span> LINE Webhook</a>
+  <a class="sidebar-item" href="#phase7"><span class="sidebar-phase" style="background:#15803d">7</span> Start & Verify</a>
+  <a class="sidebar-item" href="#phase8"><span class="sidebar-phase" style="background:#92400e">8</span> Monitoring</a>
+</nav>
+
+<!-- MAIN CONTENT -->
+<div class="main">
+
+  <!-- HEADER -->
+  <div class="doc-header">
+    <div class="doc-title">🖥️ VM Implementation Guide</div>
+    <div class="doc-subtitle">Presale LINE Bot System — On-Premise Ubuntu + Docker Compose</div>
+    <div class="doc-meta">
+      <div class="meta-chip">🐧 Ubuntu 22.04 LTS</div>
+      <div class="meta-chip">🐳 Docker + Docker Compose</div>
+      <div class="meta-chip">⏱️ ~90–120 min</div>
+      <div class="meta-chip">📅 Updated April 2026</div>
+    </div>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div id="overview" class="phase-section">
+    <h3 style="font-size:16px;color:white;margin-bottom:16px">🗺️ ภาพรวม 8 Phase</h3>
+    <div class="phase-overview">
+      <div class="ov-card" style="border-color:#475569"><div class="ov-num">Phase 0</div><div class="ov-title">VM Preparation</div><div class="ov-time">⏱ 15 min</div></div>
+      <div class="ov-card" style="border-color:#1d4ed8"><div class="ov-num">Phase 1</div><div class="ov-title">Install Docker</div><div class="ov-time">⏱ 10 min</div></div>
+      <div class="ov-card" style="border-color:#0891b2"><div class="ov-num">Phase 2</div><div class="ov-title">Project Files</div><div class="ov-time">⏱ 10 min</div></div>
+      <div class="ov-card" style="border-color:#7c3aed"><div class="ov-num">Phase 3</div><div class="ov-title">Dockerize Services</div><div class="ov-time">⏱ 15 min</div></div>
+      <div class="ov-card" style="border-color:#b45309"><div class="ov-num">Phase 4</div><div class="ov-title">Configure .env</div><div class="ov-time">⏱ 10 min</div></div>
+      <div class="ov-card" style="border-color:#0f766e"><div class="ov-num">Phase 5</div><div class="ov-title">Nginx + SSL</div><div class="ov-time">⏱ 20 min</div></div>
+      <div class="ov-card" style="border-color:#be185d"><div class="ov-num">Phase 6</div><div class="ov-title">LINE Webhook</div><div class="ov-time">⏱ 10 min</div></div>
+      <div class="ov-card" style="border-color:#15803d"><div class="ov-num">Phase 7</div><div class="ov-title">Start & Verify</div><div class="ov-time">⏱ 10 min</div></div>
+    </div>
+
+    <!-- Architecture -->
+    <h3>Architecture บน VM</h3>
+    <div class="arch-mini">
+      <div class="arch-box">💬<br>LINE OA</div>
+      <div class="arch-arrow">→ HTTPS →</div>
+      <div class="arch-box" style="border-color:#0f766e;color:#5eead4">🌐<br>Nginx<br><span style="font-size:9px">:443</span></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-box" style="border-color:#7c3aed;color:#c4b5fd">🤖<br>LINE Bot<br><span style="font-size:9px">:8080</span></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-box" style="border-color:#1d4ed8;color:#93c5fd">🚀<br>Platform API<br><span style="font-size:9px">:8000</span></div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-box" style="border-color:#be185d;color:#f9a8d4">🗄️<br>PostgreSQL<br><span style="font-size:9px">:5432</span></div>
+    </div>
+    <div class="alert alert-info">ℹ️ <b>สำคัญ:</b> LINE Webhook <b>ต้องการ HTTPS</b> เท่านั้น — Nginx จะทำหน้าที่ SSL Termination ก่อนส่งต่อให้ services ข้างใน</div>
+  </div>
+
+  <hr>
+
+  <!-- PHASE 0 -->
+  <div id="phase0" class="phase-section">
+    <div class="phase-header">
+      <div class="phase-num" style="background:#475569">0</div>
+      <div><div class="phase-title">VM Preparation</div><div class="phase-desc">ตรวจสอบ spec, อัปเดต OS, เปิด ports ที่จำเป็น</div></div>
+      <div class="phase-badge" style="background:rgba(71,85,105,0.3);color:#94a3b8">⏱ 15 min</div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">1</div>Minimum VM Specifications</div>
+      <table class="spec-table">
+        <thead><tr><th>Component</th><th>Minimum</th><th>Recommended</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>OS</td><td>Ubuntu 20.04 LTS</td><td><b>Ubuntu 22.04 LTS</b></td><td><span class="tag tag-req">Required</span></td></tr>
+          <tr><td>CPU</td><td>2 vCPU</td><td>4 vCPU</td><td><span class="tag tag-rec">Recommended</span></td></tr>
+          <tr><td>RAM</td><td>2 GB</td><td><b>4 GB</b></td><td><span class="tag tag-req">Required</span></td></tr>
+          <tr><td>Disk</td><td>20 GB SSD</td><td>50 GB SSD</td><td><span class="tag tag-rec">Recommended</span></td></tr>
+          <tr><td>Network</td><td>Public IP / Domain</td><td>Static IP + Domain</td><td><span class="tag tag-req">Required for LINE</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">2</div>Ports ที่ต้องเปิดบน Firewall / Router</div>
+      <div class="port-row"><div class="port-num">80</div> HTTP — ใช้สำหรับ Let's Encrypt certificate challenge</div>
+      <div class="port-row"><div class="port-num">443</div> HTTPS — LINE Webhook endpoint (บังคับ)</div>
+      <div class="port-row"><div class="port-num">22</div> SSH — สำหรับ admin เข้าจัดการ VM (จำกัด IP ถ้าทำได้)</div>
+      <div class="alert alert-warn">⚠️ Port 8080 และ 8000 ไม่ต้องเปิดออก internet เพราะ Nginx จะ proxy ให้ภายใน</div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">3</div>Update OS และติดตั้ง dependencies พื้นฐาน</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#ef4444"></div><div class="dot" style="background:#f59e0b"></div><div class="dot" style="background:#22c55e"></div> bash — Ubuntu Terminal</div>
+        <pre><span class="comment"># Update package list และ upgrade packages ทั้งหมด</span>
+<span class="cmd">sudo apt update && sudo apt upgrade -y</span>
+
+<span class="comment"># ติดตั้ง tools ที่จำเป็น</span>
+<span class="cmd">sudo apt install -y curl git nano ufw htop</span>
+
+<span class="comment"># ตั้งค่า Firewall (UFW)</span>
+<span class="cmd">sudo ufw allow ssh</span>
+<span class="cmd">sudo ufw allow 80/tcp</span>
+<span class="cmd">sudo ufw allow 443/tcp</span>
+<span class="cmd">sudo ufw enable</span>
+<span class="cmd">sudo ufw status</span></pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">4</div>ตั้งค่า Hostname และ Timezone</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash</div>
+        <pre><span class="comment"># ตั้ง timezone เป็น Bangkok</span>
+<span class="cmd">sudo timedatectl set-timezone Asia/Bangkok</span>
+<span class="cmd">timedatectl status</span>
+
+<span class="comment"># ตั้ง hostname (ตั้งตาม domain ของคุณ)</span>
+<span class="cmd">sudo hostnamectl set-hostname presale-bot-server</span></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 1 -->
+  <div id="phase1" class="phase-section">
+    <div class="phase-header">
+      <div class="phase-num" style="background:#1d4ed8">1</div>
+      <div><div class="phase-title">Install Docker & Docker Compose</div><div class="phase-desc">ติดตั้ง Docker Engine และ Compose plugin บน Ubuntu</div></div>
+      <div class="phase-badge" style="background:rgba(29,78,216,0.2);color:#93c5fd">⏱ 10 min</div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">1</div>ติดตั้ง Docker Engine (Official Method)</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash</div>
+        <pre><span class="comment"># ลบ version เก่า (ถ้ามี)</span>
+<span class="cmd">sudo apt remove docker docker-engine docker.io containerd runc 2>/dev/null</span>
+
+<span class="comment"># เพิ่ม Docker official GPG key</span>
+<span class="cmd">sudo apt install -y ca-certificates curl gnupg lsb-release</span>
+<span class="cmd">sudo mkdir -p /etc/apt/keyrings</span>
+<span class="cmd">curl -fsSL https://download.docker.com/linux/ubuntu/gpg | \
+  sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg</span>
+
+<span class="comment"># เพิ่ม Docker repository</span>
+<span class="cmd">echo "deb [arch=$(dpkg --print-architecture) \
+  signed-by=/etc/apt/keyrings/docker.gpg] \
+  https://download.docker.com/linux/ubuntu \
+  $(lsb_release -cs) stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null</span>
+
+<span class="comment"># ติดตั้ง Docker Engine + Compose plugin</span>
+<span class="cmd">sudo apt update</span>
+<span class="cmd">sudo apt install -y docker-ce docker-ce-cli containerd.io \
+  docker-buildx-plugin docker-compose-plugin</span></pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">2</div>ตั้งค่า User Permissions และ Auto-start</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash</div>
+        <pre><span class="comment"># เพิ่ม user ปัจจุบันเข้า docker group (ไม่ต้องใช้ sudo ทุกครั้ง)</span>
+<span class="cmd">sudo usermod -aG docker $USER</span>
+<span class="cmd">newgrp docker</span>
+
+<span class="comment"># ตั้งให้ Docker start อัตโนมัติเมื่อ VM reboot</span>
+<span class="cmd">sudo systemctl enable docker</span>
+<span class="cmd">sudo systemctl start docker</span>
+
+<span class="comment"># ตรวจสอบ installation</span>
+<span class="cmd">docker --version</span>
+<span class="cmd">docker compose version</span></pre>
+      </div>
+      <div class="alert alert-success">✅ ควรเห็น output ประมาณ: <code>Docker version 26.x.x</code> และ <code>Docker Compose version v2.x.x</code></div>
+    </div>
+  </div>
+
+  <!-- PHASE 2 -->
+  <div id="phase2" class="phase-section">
+    <div class="phase-header">
+      <div class="phase-num" style="background:#0891b2">2</div>
+      <div><div class="phase-title">Project Structure & File Setup</div><div class="phase-desc">สร้าง directory structure และ upload source files ทั้งหมด</div></div>
+      <div class="phase-badge" style="background:rgba(8,145,178,0.2);color:#67e8f9">⏱ 10 min</div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">1</div>สร้าง Project Directory</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash</div>
+        <pre><span class="comment"># สร้าง directory หลัก</span>
+<span class="cmd">sudo mkdir -p /opt/presale-bot</span>
+<span class="cmd">sudo chown -R $USER:$USER /opt/presale-bot</span>
+<span class="cmd">cd /opt/presale-bot</span>
+
+<span class="comment"># สร้าง sub-directories</span>
+<span class="cmd">mkdir -p linebot platform nginx/conf.d nginx/ssl data logs</span></pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">2</div>File Structure ที่ควรมี</div>
+      <div class="file-tree">
+<span class="ft-dir">/opt/presale-bot/</span>
+├── <span class="ft-dir">linebot/</span>              <span class="ft-note"># LINE Bot service</span>
+│   ├── <span class="ft-file">main.py</span>            <span class="ft-note"># Webhook server</span>
+│   ├── <span class="ft-file">ai_agent.py</span>        <span class="ft-note"># Extract & verify agent</span>
+│   ├── <span class="ft-file">query_agent.py</span>     <span class="ft-note"># Q&A agent</span>
+│   ├── <span class="ft-file">requirements.txt</span>
+│   └── <span class="ft-file">Dockerfile</span>         <span class="ft-note">← สร้างใน Phase 3</span>
+│
+├── <span class="ft-dir">platform/</span>             <span class="ft-note"># Platform API service</span>
+│   ├── <span class="ft-file">platform_api.py</span>
+│   ├── <span class="ft-file">requirements.txt</span>
+│   └── <span class="ft-file">Dockerfile</span>         <span class="ft-note">← สร้างใน Phase 3</span>
+│
+├── <span class="ft-dir">nginx/</span>                <span class="ft-note"># Reverse proxy + SSL</span>
+│   ├── <span class="ft-dir">conf.d/</span>
+│   │   └── <span class="ft-file">presale.conf</span>   <span class="ft-note">← สร้างใน Phase 5</span>
+│   └── <span class="ft-dir">ssl/</span>               <span class="ft-note"># SSL certificates</span>
+│
+├── <span class="ft-dir">data/</span>                 <span class="ft-note"># Persistent storage (database)</span>
+├── <span class="ft-dir">logs/</span>                 <span class="ft-note"># Application logs</span>
+├── <span class="ft-file">docker-compose.yml</span>    <span class="ft-note">← สร้างใน Phase 3</span>
+└── <span class="ft-file">.env</span>                  <span class="ft-note">← สร้างใน Phase 4</span>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">3</div>Upload Python Files ไปยัง VM</div>
+      <p>จากเครื่อง local ของคุณ ใช้ SCP เพื่อ upload files:</p>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#f59e0b"></div> bash — จากเครื่อง Local (ไม่ใช่บน VM)</div>
+        <pre><span class="comment"># Upload LINE Bot files</span>
+<span class="cmd">scp main.py ai_agent.py query_agent.py requirements.txt \
+  user@YOUR_SERVER_IP:/opt/presale-bot/linebot/</span>
+
+<span class="comment"># Upload Platform API files</span>
+<span class="cmd">scp platform_api.py \
+  user@YOUR_SERVER_IP:/opt/presale-bot/platform/</span>
+
+<span class="comment"># สร้าง requirements.txt สำหรับ platform (บน VM)</span></pre>
+      </div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash — บน VM</div>
+        <pre><span class="comment"># สร้าง requirements สำหรับ platform API</span>
+<span class="cmd">cat > /opt/presale-bot/platform/requirements.txt << 'EOF'</span>
+<span class="str">fastapi==0.111.0
+uvicorn[standard]==0.29.0
+httpx==0.27.0
+python-dotenv==1.0.1
+psycopg2-binary==2.9.9</span>
+<span class="cmd">EOF</span></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 3 -->
+  <div id="phase3" class="phase-section">
+    <div class="phase-header">
+      <div class="phase-num" style="background:#7c3aed">3</div>
+      <div><div class="phase-title">Dockerize All Services</div><div class="phase-desc">สร้าง Dockerfile สำหรับแต่ละ service และ docker-compose.yml</div></div>
+      <div class="phase-badge" style="background:rgba(124,58,237,0.2);color:#c4b5fd">⏱ 15 min</div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">1</div>Dockerfile สำหรับ LINE Bot</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#7c3aed"></div> /opt/presale-bot/linebot/Dockerfile</div>
+        <pre><span class="kw">FROM</span> <span class="str">python:3.11-slim</span>
+
+<span class="kw">WORKDIR</span> <span class="str">/app</span>
+
+<span class="comment"># Install dependencies ก่อน (cache layer)</span>
+<span class="kw">COPY</span> <span class="str">requirements.txt .</span>
+<span class="kw">RUN</span> <span class="cmd">pip install --no-cache-dir -r requirements.txt</span>
+
+<span class="comment"># Copy source code</span>
+<span class="kw">COPY</span> <span class="str">. .</span>
+
+<span class="comment"># Expose internal port</span>
+<span class="kw">EXPOSE</span> <span class="val">8080</span>
+
+<span class="comment"># Start with uvicorn</span>
+<span class="kw">CMD</span> [<span class="str">"uvicorn"</span>, <span class="str">"main:app"</span>, <span class="str">"--host"</span>, <span class="str">"0.0.0.0"</span>, <span class="str">"--port"</span>, <span class="str">"8080"</span>]</pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">2</div>Dockerfile สำหรับ Platform API</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#1d4ed8"></div> /opt/presale-bot/platform/Dockerfile</div>
+        <pre><span class="kw">FROM</span> <span class="str">python:3.11-slim</span>
+
+<span class="kw">WORKDIR</span> <span class="str">/app</span>
+
+<span class="kw">COPY</span> <span class="str">requirements.txt .</span>
+<span class="kw">RUN</span> <span class="cmd">pip install --no-cache-dir -r requirements.txt</span>
+
+<span class="kw">COPY</span> <span class="str">. .</span>
+
+<span class="comment"># สร้าง directory สำหรับเก็บข้อมูล</span>
+<span class="kw">RUN</span> <span class="cmd">mkdir -p /app/data</span>
+
+<span class="kw">EXPOSE</span> <span class="val">8000</span>
+
+<span class="kw">CMD</span> [<span class="str">"uvicorn"</span>, <span class="str">"platform_api:app"</span>, <span class="str">"--host"</span>, <span class="str">"0.0.0.0"</span>, <span class="str">"--port"</span>, <span class="str">"8000"</span>]</pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">3</div>docker-compose.yml — รวมทุก Service</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#f59e0b"></div> /opt/presale-bot/docker-compose.yml</div>
+        <pre><span class="kw">version:</span> <span class="str">'3.9'</span>
+
+<span class="kw">services:</span>
+
+  <span class="comment"># ── LINE Bot Service ──────────────────────</span>
+  <span class="kw">linebot:</span>
+    <span class="kw">build:</span> <span class="str">./linebot</span>
+    <span class="kw">container_name:</span> <span class="str">presale-linebot</span>
+    <span class="kw">restart:</span> <span class="str">unless-stopped</span>
+    <span class="kw">env_file:</span> <span class="str">.env</span>
+    <span class="kw">ports:</span>
+      - <span class="str">"127.0.0.1:8080:8080"</span>   <span class="comment"># bind localhost only</span>
+    <span class="kw">volumes:</span>
+      - <span class="str">./logs:/app/logs</span>
+    <span class="kw">depends_on:</span>
+      - <span class="str">platform</span>
+    <span class="kw">networks:</span>
+      - <span class="str">presale-net</span>
+    <span class="kw">healthcheck:</span>
+      <span class="kw">test:</span> [<span class="str">"CMD"</span>, <span class="str">"curl"</span>, <span class="str">"-f"</span>, <span class="str">"http://localhost:8080/health"</span>]
+      <span class="kw">interval:</span> <span class="str">30s</span>
+      <span class="kw">retries:</span> <span class="val">3</span>
+
+  <span class="comment"># ── Platform API Service ──────────────────</span>
+  <span class="kw">platform:</span>
+    <span class="kw">build:</span> <span class="str">./platform</span>
+    <span class="kw">container_name:</span> <span class="str">presale-platform</span>
+    <span class="kw">restart:</span> <span class="str">unless-stopped</span>
+    <span class="kw">env_file:</span> <span class="str">.env</span>
+    <span class="kw">ports:</span>
+      - <span class="str">"127.0.0.1:8000:8000"</span>   <span class="comment"># internal only</span>
+    <span class="kw">volumes:</span>
+      - <span class="str">./data:/app/data</span>
+      - <span class="str">./logs:/app/logs</span>
+    <span class="kw">networks:</span>
+      - <span class="str">presale-net</span>
+    <span class="kw">healthcheck:</span>
+      <span class="kw">test:</span> [<span class="str">"CMD"</span>, <span class="str">"curl"</span>, <span class="str">"-f"</span>, <span class="str">"http://localhost:8000/health"</span>]
+      <span class="kw">interval:</span> <span class="str">30s</span>
+      <span class="kw">retries:</span> <span class="val">3</span>
+
+  <span class="comment"># ── Nginx Reverse Proxy ───────────────────</span>
+  <span class="kw">nginx:</span>
+    <span class="kw">image:</span> <span class="str">nginx:alpine</span>
+    <span class="kw">container_name:</span> <span class="str">presale-nginx</span>
+    <span class="kw">restart:</span> <span class="str">unless-stopped</span>
+    <span class="kw">ports:</span>
+      - <span class="str">"80:80"</span>
+      - <span class="str">"443:443"</span>
+    <span class="kw">volumes:</span>
+      - <span class="str">./nginx/conf.d:/etc/nginx/conf.d:ro</span>
+      - <span class="str">./nginx/ssl:/etc/nginx/ssl:ro</span>
+      - <span class="str">./logs/nginx:/var/log/nginx</span>
+    <span class="kw">depends_on:</span>
+      - <span class="str">linebot</span>
+      - <span class="str">platform</span>
+    <span class="kw">networks:</span>
+      - <span class="str">presale-net</span>
+
+<span class="kw">networks:</span>
+  <span class="kw">presale-net:</span>
+    <span class="kw">driver:</span> <span class="str">bridge</span></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 4 -->
+  <div id="phase4" class="phase-section">
+    <div class="phase-header">
+      <div class="phase-num" style="background:#b45309">4</div>
+      <div><div class="phase-title">Configure Environment (.env)</div><div class="phase-desc">ใส่ API keys และค่า config ทั้งหมดในไฟล์ .env</div></div>
+      <div class="phase-badge" style="background:rgba(180,83,9,0.2);color:#fbbf24">⏱ 10 min</div>
+    </div>
+
+    <div class="alert alert-danger">🔒 <b>ห้ามใส่ .env ใน Git</b> — เพิ่ม <code>.env</code> ไปที่ <code>.gitignore</code> ทันที</div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">1</div>สร้างและแก้ไขไฟล์ .env</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash — บน VM</div>
+        <pre><span class="cmd">nano /opt/presale-bot/.env</span></pre>
+      </div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#f59e0b"></div> /opt/presale-bot/.env</div>
+        <pre><span class="comment"># ── LINE Messaging API ──────────────────────────</span>
+<span class="comment"># ดูได้ที่: https://developers.line.biz/console/</span>
+<span class="kw">LINE_CHANNEL_SECRET</span>=<span class="str">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</span>
+<span class="kw">LINE_CHANNEL_ACCESS_TOKEN</span>=<span class="str">xxxx...long token...xxxx</span>
+
+<span class="comment"># ── Anthropic Claude API ────────────────────────</span>
+<span class="comment"># ดูได้ที่: https://console.anthropic.com/</span>
+<span class="kw">ANTHROPIC_API_KEY</span>=<span class="str">sk-ant-api03-xxxxxxxxxxxxxxxx</span>
+
+<span class="comment"># ── Platform API ────────────────────────────────</span>
+<span class="comment"># URL ที่ LINE Bot จะเรียก Platform API ข้างใน network</span>
+<span class="kw">PRESALE_PLATFORM_URL</span>=<span class="str">http://platform:8000/api</span>
+
+<span class="comment"># API key สำหรับ authenticate ระหว่าง services</span>
+<span class="kw">PLATFORM_API_KEY</span>=<span class="str">change-this-to-a-strong-random-key-123!</span>
+
+<span class="comment"># ── Server ──────────────────────────────────────</span>
+<span class="kw">ENVIRONMENT</span>=<span class="str">production</span></pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">2</div>Lock down ไฟล์ .env</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash</div>
+        <pre><span class="comment"># ให้ read permission เฉพาะ owner เท่านั้น</span>
+<span class="cmd">chmod 600 /opt/presale-bot/.env</span>
+
+<span class="comment"># ตรวจสอบ permission</span>
+<span class="cmd">ls -la /opt/presale-bot/.env</span>
+<span class="comment"># ควรเห็น: -rw------- 1 user user</span></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 5 -->
+  <div id="phase5" class="phase-section">
+    <div class="phase-header">
+      <div class="phase-num" style="background:#0f766e">5</div>
+      <div><div class="phase-title">Nginx Reverse Proxy + SSL Certificate</div><div class="phase-desc">ตั้งค่า HTTPS — LINE Webhook ต้องการ SSL บังคับ</div></div>
+      <div class="phase-badge" style="background:rgba(15,118,110,0.2);color:#5eead4">⏱ 20 min</div>
+    </div>
+
+    <div class="alert alert-info">ℹ️ มี 2 ตัวเลือก: <b>Option A</b> = มี Domain + Let's Encrypt (แนะนำ) | <b>Option B</b> = ใช้ Self-signed certificate (สำหรับ test เท่านั้น — LINE ไม่ยอมรับ)</div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">1</div>Option A: ขอ SSL Certificate จาก Let's Encrypt (ฟรี)</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash</div>
+        <pre><span class="comment"># ติดตั้ง Certbot (ใช้ standalone mode ก่อน Nginx start)</span>
+<span class="cmd">sudo apt install -y certbot</span>
+
+<span class="comment"># ขอ certificate (ต้องมี domain ชี้มาที่ IP นี้แล้ว)</span>
+<span class="comment"># เปลี่ยน bot.yourdomain.com เป็น domain จริงของคุณ</span>
+<span class="cmd">sudo certbot certonly --standalone \
+  -d bot.yourdomain.com \
+  --email your@email.com \
+  --agree-tos --non-interactive</span>
+
+<span class="comment"># Certificate จะอยู่ที่:</span>
+<span class="comment"># /etc/letsencrypt/live/bot.yourdomain.com/fullchain.pem</span>
+<span class="comment"># /etc/letsencrypt/live/bot.yourdomain.com/privkey.pem</span>
+
+<span class="comment"># Copy certificate ไปที่ nginx/ssl folder</span>
+<span class="cmd">sudo cp /etc/letsencrypt/live/bot.yourdomain.com/fullchain.pem \
+  /opt/presale-bot/nginx/ssl/cert.pem</span>
+<span class="cmd">sudo cp /etc/letsencrypt/live/bot.yourdomain.com/privkey.pem \
+  /opt/presale-bot/nginx/ssl/key.pem</span>
+<span class="cmd">sudo chmod 644 /opt/presale-bot/nginx/ssl/cert.pem</span>
+<span class="cmd">sudo chmod 600 /opt/presale-bot/nginx/ssl/key.pem</span></pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">2</div>สร้าง Nginx Config</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash</div>
+        <pre><span class="cmd">nano /opt/presale-bot/nginx/conf.d/presale.conf</span></pre>
+      </div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#0f766e"></div> nginx/conf.d/presale.conf</div>
+        <pre><span class="comment"># Redirect HTTP → HTTPS</span>
+<span class="kw">server</span> {
+    <span class="kw">listen</span> <span class="val">80</span>;
+    <span class="kw">server_name</span> <span class="str">bot.yourdomain.com</span>;
+    <span class="kw">return</span> <span class="val">301</span> https://$host$request_uri;
+}
+
+<span class="comment"># HTTPS Server — LINE Bot Webhook</span>
+<span class="kw">server</span> {
+    <span class="kw">listen</span> <span class="val">443 ssl http2</span>;
+    <span class="kw">server_name</span> <span class="str">bot.yourdomain.com</span>;
+
+    <span class="comment"># SSL Certificates</span>
+    <span class="kw">ssl_certificate</span>     <span class="str">/etc/nginx/ssl/cert.pem</span>;
+    <span class="kw">ssl_certificate_key</span> <span class="str">/etc/nginx/ssl/key.pem</span>;
+    <span class="kw">ssl_protocols</span>       TLSv1.2 TLSv1.3;
+    <span class="kw">ssl_prefer_server_ciphers</span> on;
+
+    <span class="comment"># LINE Bot — Webhook endpoint</span>
+    <span class="kw">location</span> <span class="str">/webhook</span> {
+        <span class="kw">proxy_pass</span>         <span class="str">http://linebot:8080/webhook</span>;
+        <span class="kw">proxy_set_header</span>   Host $host;
+        <span class="kw">proxy_set_header</span>   X-Real-IP $remote_addr;
+        <span class="kw">proxy_set_header</span>   X-Line-Signature $http_x_line_signature;
+        <span class="kw">proxy_read_timeout</span> <span class="val">30s</span>;
+    }
+
+    <span class="comment"># Health check (public)</span>
+    <span class="kw">location</span> <span class="str">/health</span> {
+        <span class="kw">proxy_pass</span> <span class="str">http://linebot:8080/health</span>;
+    }
+
+    <span class="comment"># Platform API — ใช้ Basic Auth ป้องกัน (optional)</span>
+    <span class="kw">location</span> <span class="str">/api/</span> {
+        <span class="kw">proxy_pass</span>       <span class="str">http://platform:8000/api/</span>;
+        <span class="kw">proxy_set_header</span> Host $host;
+    }
+}</pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">3</div>ตั้ง Auto-renew Certificate (Let's Encrypt)</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash</div>
+        <pre><span class="comment"># เพิ่ม cron job ให้ renew อัตโนมัติทุก 2 เดือน</span>
+<span class="cmd">sudo crontab -e</span>
+
+<span class="comment"># เพิ่มบรรทัดนี้:</span>
+<span class="str">0 3 1 */2 * certbot renew --quiet && \
+  cp /etc/letsencrypt/live/bot.yourdomain.com/fullchain.pem /opt/presale-bot/nginx/ssl/cert.pem && \
+  cp /etc/letsencrypt/live/bot.yourdomain.com/privkey.pem /opt/presale-bot/nginx/ssl/key.pem && \
+  cd /opt/presale-bot && docker compose restart nginx</span></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 6 -->
+  <div id="phase6" class="phase-section">
+    <div class="phase-header">
+      <div class="phase-num" style="background:#be185d">6</div>
+      <div><div class="phase-title">Register LINE Webhook</div><div class="phase-desc">ลงทะเบียน Webhook URL ใน LINE Developers Console</div></div>
+      <div class="phase-badge" style="background:rgba(190,24,93,0.2);color:#f9a8d4">⏱ 10 min</div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">1</div>สร้าง LINE Official Account และ Messaging API Channel</div>
+      <ul class="checklist">
+        <li><div class="checkbox"></div>เข้าไปที่ <b>https://developers.line.biz/console/</b></li>
+        <li><div class="checkbox"></div>สร้าง Provider และ Channel ชนิด <b>Messaging API</b></li>
+        <li><div class="checkbox"></div>คัดลอก <b>Channel Secret</b> → ใส่ใน .env <code>LINE_CHANNEL_SECRET</code></li>
+        <li><div class="checkbox"></div>ไปที่ tab <b>Messaging API</b> → กด <b>Issue</b> เพื่อสร้าง Channel Access Token</li>
+        <li><div class="checkbox"></div>คัดลอก token → ใส่ใน .env <code>LINE_CHANNEL_ACCESS_TOKEN</code></li>
+      </ul>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">2</div>ตั้งค่า Webhook URL</div>
+      <ul class="checklist">
+        <li><div class="checkbox"></div>ใน LINE Console → Messaging API tab → Webhook settings</li>
+        <li><div class="checkbox"></div>ใส่ Webhook URL: <code style="background:#0d1117;padding:2px 8px;border-radius:4px;color:#7dd3fc">https://bot.yourdomain.com/webhook</code></li>
+        <li><div class="checkbox"></div>เปิด <b>Use webhook</b> toggle</li>
+        <li><div class="checkbox"></div>กด <b>Verify</b> — ต้องเห็น ✅ Success</li>
+        <li><div class="checkbox"></div>ปิด <b>Auto-reply messages</b> และ <b>Greeting messages</b> ใน LINE Official Account Manager</li>
+      </ul>
+      <div class="alert alert-warn">⚠️ Verify จะ fail ถ้า services ยังไม่ได้ start — ทำ Phase 7 ก่อน แล้วค่อยกลับมา Verify</div>
+    </div>
+  </div>
+
+  <!-- PHASE 7 -->
+  <div id="phase7" class="phase-section">
+    <div class="phase-header">
+      <div class="phase-num" style="background:#15803d">7</div>
+      <div><div class="phase-title">Start Services & Verify</div><div class="phase-desc">Build และเริ่ม services ทั้งหมด แล้วตรวจสอบว่าทำงานถูกต้อง</div></div>
+      <div class="phase-badge" style="background:rgba(21,128,61,0.2);color:#86efac">⏱ 10 min</div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">1</div>Build และ Start ทุก Services</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash</div>
+        <pre><span class="cmd">cd /opt/presale-bot</span>
+
+<span class="comment"># Build Docker images (ครั้งแรกใช้เวลา 2-3 นาที)</span>
+<span class="cmd">docker compose build --no-cache</span>
+
+<span class="comment"># Start ทุก services ใน background</span>
+<span class="cmd">docker compose up -d</span>
+
+<span class="comment"># ดู status ว่าทุก container running ไหม</span>
+<span class="cmd">docker compose ps</span></pre>
+      </div>
+      <div class="alert alert-success">✅ ควรเห็น 3 containers: <code>presale-linebot</code>, <code>presale-platform</code>, <code>presale-nginx</code> status <b>Up (healthy)</b></div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">2</div>Verify แต่ละ Service</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash — ทดสอบทีละ service</div>
+        <pre><span class="comment"># ทดสอบ Platform API (ข้างใน VM)</span>
+<span class="cmd">curl http://localhost:8000/health</span>
+<span class="comment"># Expected: {"status":"ok","service":"Presale Platform API"}</span>
+
+<span class="comment"># ทดสอบ LINE Bot (ข้างใน VM)</span>
+<span class="cmd">curl http://localhost:8080/health</span>
+<span class="comment"># Expected: {"status":"ok","service":"Presale LINE Bot"}</span>
+
+<span class="comment"># ทดสอบ HTTPS ผ่าน Nginx (จากภายนอก)</span>
+<span class="cmd">curl https://bot.yourdomain.com/health</span>
+<span class="comment"># Expected: {"status":"ok",...}</span>
+
+<span class="comment"># ทดสอบ Platform API ผ่าน Nginx</span>
+<span class="cmd">curl -H "Authorization: Bearer YOUR_PLATFORM_API_KEY" \
+  https://bot.yourdomain.com/api/dashboard</span></pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">3</div>ดู Logs แบบ Real-time</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash</div>
+        <pre><span class="comment"># ดู logs ทุก services พร้อมกัน</span>
+<span class="cmd">docker compose logs -f</span>
+
+<span class="comment"># ดูเฉพาะ LINE Bot logs</span>
+<span class="cmd">docker compose logs -f linebot</span>
+
+<span class="comment"># ดูเฉพาะ Platform API logs</span>
+<span class="cmd">docker compose logs -f platform</span>
+
+<span class="comment"># ดู Nginx access logs</span>
+<span class="cmd">docker compose logs -f nginx</span></pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">4</div>ทดสอบ End-to-End ผ่าน LINE</div>
+      <ul class="checklist">
+        <li><div class="checkbox"></div>Add LINE Bot เป็นเพื่อน ด้วย QR code ใน LINE Console</li>
+        <li><div class="checkbox"></div>ส่ง <code>/help</code> → Bot ควรตอบ help message</li>
+        <li><div class="checkbox"></div>ส่ง <code>/new</code> → Bot ควรเริ่ม intake form</li>
+        <li><div class="checkbox"></div>ส่งข้อความ เช่น <code>โปรเจค Network upgrade ลูกค้า SCG 3M THB</code> → Bot ควร extract data</li>
+        <li><div class="checkbox"></div>ถามว่า <code>pipeline ทั้งหมดเท่าไหร่</code> → Query agent ควรตอบ</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- PHASE 8 -->
+  <div id="phase8" class="phase-section">
+    <div class="phase-header">
+      <div class="phase-num" style="background:#92400e">8</div>
+      <div><div class="phase-title">Monitoring & Maintenance</div><div class="phase-desc">ตรวจสอบ health, restart policy, backup และ update</div></div>
+      <div class="phase-badge" style="background:rgba(146,64,14,0.2);color:#fbbf24">Ongoing</div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">1</div>คำสั่ง Maintenance ที่ใช้บ่อย</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash — Cheat Sheet</div>
+        <pre><span class="comment">── RESTART ─────────────────────────────────────</span>
+<span class="cmd">docker compose restart linebot</span>   <span class="comment"># restart เฉพาะ bot</span>
+<span class="cmd">docker compose restart</span>           <span class="comment"># restart ทุก service</span>
+<span class="cmd">docker compose down && docker compose up -d</span>  <span class="comment"># full restart</span>
+
+<span class="comment">── UPDATE CODE ──────────────────────────────────</span>
+<span class="cmd">cd /opt/presale-bot</span>
+<span class="cmd">scp new_file.py user@server:/opt/presale-bot/linebot/</span>
+<span class="cmd">docker compose build linebot --no-cache</span>
+<span class="cmd">docker compose up -d linebot</span>
+
+<span class="comment">── DISK CLEANUP ─────────────────────────────────</span>
+<span class="cmd">docker system prune -f</span>          <span class="comment"># ลบ unused images/containers</span>
+<span class="cmd">docker compose logs --tail=100 linebot</span>  <span class="comment"># ดู 100 บรรทัดล่าสุด</span>
+
+<span class="comment">── STATUS CHECK ─────────────────────────────────</span>
+<span class="cmd">docker compose ps</span>               <span class="comment"># ดู container status</span>
+<span class="cmd">docker stats</span>                    <span class="comment"># ดู CPU/Memory real-time</span>
+<span class="cmd">df -h</span>                           <span class="comment"># ดู disk usage</span></pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">2</div>ตั้ง Auto-backup ข้อมูล Projects</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash — ตั้ง cron backup ทุกคืน</div>
+        <pre><span class="cmd">crontab -e</span>
+
+<span class="comment"># เพิ่ม backup ทุกวัน 02:00 น. เก็บไว้ 30 วัน</span>
+<span class="str">0 2 * * * cp /opt/presale-bot/data/projects_db.json \
+  /opt/presale-bot/data/backup_$(date +\%Y\%m\%d).json && \
+  find /opt/presale-bot/data -name "backup_*.json" -mtime +30 -delete</span></pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">3</div>Health Check Dashboard (สรุปสถานะ)</div>
+      <div class="code-block">
+        <div class="code-label"><div class="dot" style="background:#22c55e"></div> bash — สร้าง script ตรวจสอบสถานะ</div>
+        <pre><span class="cmd">cat > /opt/presale-bot/check_status.sh << 'EOF'</span>
+<span class="str">#!/bin/bash
+echo "═══════════════════════════════════"
+echo " Presale Bot — System Status"
+echo " $(date '+%Y-%m-%d %H:%M:%S')"
+echo "═══════════════════════════════════"
+echo ""
+echo "📦 Docker Containers:"
+docker compose -f /opt/presale-bot/docker-compose.yml ps
+echo ""
+echo "💾 Disk Usage:"
+df -h /opt/presale-bot
+echo ""
+echo "🧠 Memory:"
+free -h
+echo ""
+echo "🔗 Service Health:"
+curl -s http://localhost:8080/health | python3 -m json.tool
+curl -s http://localhost:8000/health | python3 -m json.tool
+EOF</span>
+<span class="cmd">chmod +x /opt/presale-bot/check_status.sh</span>
+<span class="cmd">./check_status.sh</span></pre>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-title"><div class="step-num">4</div>Final Checklist — ก่อน Go-Live</div>
+      <ul class="checklist">
+        <li><div class="checkbox"></div>✅ ทุก 3 containers status <b>Up (healthy)</b></li>
+        <li><div class="checkbox"></div>✅ HTTPS ทำงาน — <code>curl https://bot.yourdomain.com/health</code> ตอบกลับได้</li>
+        <li><div class="checkbox"></div>✅ LINE Webhook Verify ผ่าน</li>
+        <li><div class="checkbox"></div>✅ ส่งข้อความทดสอบผ่าน LINE แล้ว Bot ตอบได้</li>
+        <li><div class="checkbox"></div>✅ .env file permissions เป็น 600</li>
+        <li><div class="checkbox"></div>✅ SSL Certificate valid (ไม่หมดอายุ)</li>
+        <li><div class="checkbox"></div>✅ Auto-renew SSL cron ตั้งแล้ว</li>
+        <li><div class="checkbox"></div>✅ Backup cron ตั้งแล้ว</li>
+        <li><div class="checkbox"></div>✅ Port 8000 และ 8080 ไม่เปิดออก internet โดยตรง</li>
+      </ul>
+      <div class="alert alert-success">🚀 ระบบพร้อม Go-Live! ทีม Sales สามารถ add LINE Bot และเริ่มบันทึกโปรเจคได้ทันที</div>
+    </div>
+  </div>
+
+</div><!-- end main -->
+
+<script>
+  // Highlight active sidebar item on scroll
+  const sections = document.querySelectorAll('.phase-section, #overview');
+  const links = document.querySelectorAll('.sidebar-item');
+  window.addEventListener('scroll', () => {
+    let current = '';
+    sections.forEach(s => { if (window.scrollY >= s.offsetTop - 80) current = s.id; });
+    links.forEach(l => {
+      l.classList.remove('active');
+      if (l.getAttribute('href') === '#' + current) l.classList.add('active');
+    });
+  });
+</script>
+</body>
+</html>

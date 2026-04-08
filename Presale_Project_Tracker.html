@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Presale Project Tracker</title>
+<style>
+  :root {
+    --primary: #1a56db;
+    --primary-dark: #1e429f;
+    --success: #0e9f6e;
+    --warning: #d97706;
+    --danger: #e02424;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-500: #6b7280;
+    --gray-700: #374151;
+    --gray-900: #111827;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--gray-100); color: var(--gray-900); font-size: 14px; }
+
+  /* NAV */
+  .topbar { background: var(--primary-dark); color: white; padding: 0 24px; display: flex; align-items: center; gap: 32px; height: 56px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+  .topbar .brand { font-size: 17px; font-weight: 700; letter-spacing: .3px; display: flex; align-items: center; gap: 8px; }
+  .topbar .brand span { opacity: .65; font-size: 12px; font-weight: 400; }
+  .nav-tabs { display: flex; gap: 4px; margin-left: 16px; }
+  .nav-tab { padding: 6px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; color: rgba(255,255,255,0.75); transition: all .2s; border: none; background: transparent; }
+  .nav-tab:hover { background: rgba(255,255,255,0.12); color: white; }
+  .nav-tab.active { background: rgba(255,255,255,0.2); color: white; font-weight: 600; }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .btn-new { background: #3b82f6; color: white; border: none; padding: 7px 16px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: background .2s; }
+  .btn-new:hover { background: #2563eb; }
+
+  /* PAGES */
+  .page { display: none; padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* KPI CARDS */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .kpi-card { background: white; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); border-left: 4px solid var(--primary); }
+  .kpi-card.green { border-color: var(--success); }
+  .kpi-card.orange { border-color: var(--warning); }
+  .kpi-card.red { border-color: var(--danger); }
+  .kpi-label { font-size: 11px; color: var(--gray-500); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+  .kpi-value { font-size: 26px; font-weight: 700; margin-top: 4px; color: var(--gray-900); }
+  .kpi-sub { font-size: 11px; color: var(--gray-500); margin-top: 2px; }
+
+  /* PHASE PIPELINE BAR */
+  .pipeline-section { background: white; border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); }
+  .section-title { font-size: 15px; font-weight: 700; color: var(--gray-700); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .phase-bar-wrap { display: flex; gap: 4px; align-items: stretch; height: 52px; }
+  .phase-bar-seg { flex: 1; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: white; cursor: pointer; transition: opacity .2s; padding: 2px; text-align: center; }
+  .phase-bar-seg:hover { opacity: .85; }
+  .phase-bar-seg .seg-count { font-size: 18px; font-weight: 800; }
+  .phase-legend { display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; }
+  .phase-dot { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gray-500); }
+  .phase-dot-color { width: 10px; height: 10px; border-radius: 3px; }
+
+  /* RECENT ACTIVITY */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media(max-width: 900px){ .two-col { grid-template-columns: 1fr; } }
+  .activity-list { list-style: none; }
+  .activity-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--gray-100); }
+  .activity-item:last-child { border: none; }
+  .activity-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+  .activity-text { font-size: 13px; }
+  .activity-meta { font-size: 11px; color: var(--gray-500); margin-top: 2px; }
+
+  /* KANBAN */
+  .kanban-wrap { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 12px; }
+  .kanban-col { min-width: 220px; max-width: 260px; flex: 1; background: var(--gray-100); border-radius: 12px; padding: 14px 12px; }
+  .kanban-col-header { font-size: 12px; font-weight: 700; color: var(--gray-700); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .kanban-count { background: var(--gray-300); color: var(--gray-700); border-radius: 20px; padding: 1px 8px; font-size: 11px; }
+  .kanban-card { background: white; border-radius: 10px; padding: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); cursor: pointer; transition: box-shadow .2s; border-left: 3px solid var(--primary); }
+  .kanban-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+  .kanban-card.won { border-color: var(--success); }
+  .kanban-card.lost { border-color: var(--danger); }
+  .kanban-card.hold { border-color: var(--warning); }
+  .kc-name { font-size: 13px; font-weight: 600; color: var(--gray-900); margin-bottom: 4px; }
+  .kc-customer { font-size: 11px; color: var(--gray-500); margin-bottom: 8px; }
+  .kc-meta { display: flex; justify-content: space-between; align-items: center; }
+  .kc-value { font-size: 12px; font-weight: 700; color: var(--primary); }
+  .kc-prob { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 20px; }
+  .prob-high { background: #d1fae5; color: #065f46; }
+  .prob-mid { background: #fef3c7; color: #92400e; }
+  .prob-low { background: #fee2e2; color: #991b1b; }
+  .kc-source-badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; background: var(--gray-100); color: var(--gray-500); display: inline-flex; align-items: center; gap: 3px; margin-top: 6px; }
+
+  /* FILTER BAR */
+  .filter-bar { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; flex-wrap: wrap; }
+  .filter-bar input, .filter-bar select { padding: 7px 12px; border: 1px solid var(--gray-200); border-radius: 7px; font-size: 13px; background: white; color: var(--gray-700); }
+  .filter-bar input:focus, .filter-bar select:focus { outline: none; border-color: var(--primary); }
+  .view-toggle { display: flex; gap: 4px; }
+  .view-btn { padding: 7px 10px; border: 1px solid var(--gray-200); background: white; border-radius: 7px; cursor: pointer; font-size: 13px; color: var(--gray-500); }
+  .view-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+  /* LIST TABLE */
+  .project-table { width: 100%; border-collapse: collapse; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.07); }
+  .project-table th { background: var(--gray-50); text-align: left; padding: 10px 14px; font-size: 11px; text-transform: uppercase; color: var(--gray-500); font-weight: 600; letter-spacing: .4px; border-bottom: 1px solid var(--gray-200); }
+  .project-table td { padding: 11px 14px; border-bottom: 1px solid var(--gray-100); font-size: 13px; vertical-align: middle; }
+  .project-table tr:last-child td { border: none; }
+  .project-table tr:hover td { background: var(--gray-50); cursor: pointer; }
+  .phase-badge { padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .status-badge { padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: white; border-radius: 16px; width: 100%; max-width: 760px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+  .modal-header { padding: 20px 24px 16px; border-bottom: 1px solid var(--gray-200); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: white; z-index: 10; }
+  .modal-title { font-size: 17px; font-weight: 700; }
+  .modal-close { background: var(--gray-100); border: none; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 16px; color: var(--gray-500); display: flex; align-items: center; justify-content: center; }
+  .modal-close:hover { background: var(--gray-200); }
+  .modal-body { padding: 20px 24px; }
+  .modal-footer { padding: 16px 24px; border-top: 1px solid var(--gray-200); display: flex; gap: 10px; justify-content: flex-end; }
+
+  /* FORM */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-grid.single { grid-template-columns: 1fr; }
+  @media(max-width:600px){ .form-grid { grid-template-columns: 1fr; } }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 12px; font-weight: 600; color: var(--gray-700); }
+  label .required { color: var(--danger); }
+  input[type=text], input[type=date], input[type=number], select, textarea {
+    padding: 8px 12px; border: 1px solid var(--gray-200); border-radius: 8px; font-size: 13px; color: var(--gray-900); background: white; width: 100%; transition: border .2s;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,86,219,0.1); }
+  textarea { resize: vertical; min-height: 72px; }
+  .source-group { display: flex; gap: 8px; }
+  .source-btn { flex: 1; padding: 8px; border: 2px solid var(--gray-200); border-radius: 8px; background: white; cursor: pointer; text-align: center; font-size: 12px; font-weight: 600; color: var(--gray-500); transition: all .2s; }
+  .source-btn.active { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
+  .form-section-title { font-size: 13px; font-weight: 700; color: var(--gray-700); margin: 20px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--gray-100); grid-column: 1 / -1; }
+
+  /* BUTTONS */
+  .btn { padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; transition: all .2s; }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-secondary { background: var(--gray-100); color: var(--gray-700); }
+  .btn-secondary:hover { background: var(--gray-200); }
+  .btn-success { background: var(--success); color: white; }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+
+  /* DETAIL MODAL */
+  .detail-header-info { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; background: var(--gray-50); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+  .detail-info-item { }
+  .dil { font-size: 11px; color: var(--gray-500); font-weight: 600; text-transform: uppercase; }
+  .div-val { font-size: 14px; font-weight: 600; color: var(--gray-900); margin-top: 2px; }
+
+  /* PHASE STEPPER */
+  .phase-stepper { display: flex; align-items: center; margin-bottom: 20px; overflow-x: auto; padding-bottom: 4px; }
+  .phase-step { display: flex; align-items: center; }
+  .phase-step-circle { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--gray-300); background: white; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--gray-400); flex-shrink: 0; cursor: pointer; transition: all .2s; }
+  .phase-step-circle.done { background: var(--success); border-color: var(--success); color: white; }
+  .phase-step-circle.current { background: var(--primary); border-color: var(--primary); color: white; }
+  .phase-step-label { font-size: 10px; text-align: center; color: var(--gray-500); margin-top: 3px; white-space: nowrap; }
+  .phase-step-wrap { display: flex; flex-direction: column; align-items: center; }
+  .phase-connector { width: 30px; height: 2px; background: var(--gray-200); flex-shrink: 0; }
+  .phase-connector.done { background: var(--success); }
+
+  /* UPDATE LOG */
+  .update-log { margin-top: 16px; }
+  .log-entry { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--gray-100); }
+  .log-entry:last-child { border: none; }
+  .log-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); margin-top: 5px; flex-shrink: 0; }
+  .log-content { flex: 1; }
+  .log-action { font-size: 13px; font-weight: 600; }
+  .log-note { font-size: 12px; color: var(--gray-500); margin-top: 2px; }
+  .log-meta { font-size: 11px; color: var(--gray-400); margin-top: 2px; }
+
+  /* UPDATE STATUS PANEL */
+  .update-panel { background: #eff6ff; border-radius: 10px; padding: 14px; margin-top: 16px; border: 1px solid #bfdbfe; }
+  .update-panel-title { font-size: 13px; font-weight: 700; color: var(--primary); margin-bottom: 12px; }
+
+  /* PROB SLIDER */
+  .prob-display { font-size: 20px; font-weight: 800; color: var(--primary); text-align: center; margin: 4px 0; }
+  input[type=range] { width: 100%; accent-color: var(--primary); }
+
+  /* DEADLINE ALERT */
+  .deadline-alert { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 8px 12px; font-size: 12px; color: #9a3412; display: flex; gap: 6px; align-items: center; }
+
+  /* EMPTY STATE */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--gray-500); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 15px; }
+
+  /* PROGRESS BAR */
+  .prog-bar { height: 6px; background: var(--gray-200); border-radius: 20px; overflow: hidden; margin-top: 4px; }
+  .prog-fill { height: 100%; border-radius: 20px; background: var(--primary); transition: width .4s; }
+
+  /* SOURCE ICON */
+  .src-email { color: #2563eb; }
+  .src-im { color: #7c3aed; }
+  .src-meeting { color: #059669; }
+  .src-phone { color: #d97706; }
+
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .chip-blue { background: #dbeafe; color: #1d4ed8; }
+  .chip-green { background: #d1fae5; color: #065f46; }
+  .chip-orange { background: #ffedd5; color: #9a3412; }
+  .chip-red { background: #fee2e2; color: #991b1b; }
+  .chip-gray { background: var(--gray-100); color: var(--gray-600); }
+  .chip-purple { background: #ede9fe; color: #5b21b6; }
+  .chip-yellow { background: #fef9c3; color: #854d0e; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="brand">
+    🗂️ Presale Tracker <span>Pre-Sales Manager</span>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('dashboard')">📊 Dashboard</button>
+    <button class="nav-tab" onclick="showPage('projects')">📋 Projects</button>
+    <button class="nav-tab" onclick="showPage('pipeline')">🔄 Pipeline</button>
+  </div>
+  <div class="topbar-right">
+    <button class="btn-new" onclick="openNewProject()">＋ New Project</button>
+  </div>
+</div>
+
+<!-- DASHBOARD PAGE -->
+<div id="page-dashboard" class="page active">
+  <div id="kpi-grid" class="kpi-grid"></div>
+  <div class="two-col">
+    <div class="pipeline-section">
+      <div class="section-title">📊 Projects by Phase</div>
+      <div id="phase-bar" class="phase-bar-wrap"></div>
+      <div id="phase-legend" class="phase-legend"></div>
+    </div>
+    <div class="pipeline-section">
+      <div class="section-title">⚠️ Upcoming Deadlines</div>
+      <div id="deadline-list"></div>
+    </div>
+  </div>
+  <div class="two-col">
+    <div class="pipeline-section">
+      <div class="section-title">🕐 Recent Activity</div>
+      <ul id="activity-feed" class="activity-list"></ul>
+    </div>
+    <div class="pipeline-section">
+      <div class="section-title">📥 Source Breakdown</div>
+      <div id="source-breakdown"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PROJECTS PAGE -->
+<div id="page-projects" class="page">
+  <div class="filter-bar">
+    <input type="text" id="search-input" placeholder="🔍 Search project or customer..." oninput="renderProjects()" style="min-width:220px">
+    <select id="filter-phase" onchange="renderProjects()">
+      <option value="">All Phases</option>
+      <option>Lead / Inquiry</option>
+      <option>Qualification</option>
+      <option>Proposal / Solution Design</option>
+      <option>Presentation / POC</option>
+      <option>TOR Submitted</option>
+      <option>Closing</option>
+      <option>Won</option>
+      <option>Lost</option>
+    </select>
+    <select id="filter-status" onchange="renderProjects()">
+      <option value="">All Status</option>
+      <option>Active</option>
+      <option>On Hold</option>
+      <option>Won</option>
+      <option>Lost</option>
+    </select>
+    <select id="filter-source" onchange="renderProjects()">
+      <option value="">All Sources</option>
+      <option>Email</option>
+      <option>IM / Chat</option>
+      <option>Meeting</option>
+      <option>Phone</option>
+    </select>
+    <div class="view-toggle">
+      <button class="view-btn active" id="view-table-btn" onclick="setView('table')">☰ List</button>
+    </div>
+  </div>
+  <div id="project-list-container"></div>
+</div>
+
+<!-- PIPELINE PAGE -->
+<div id="page-pipeline" class="page">
+  <div class="filter-bar">
+    <input type="text" id="kanban-search" placeholder="🔍 Search..." oninput="renderKanban()" style="min-width:200px">
+    <select id="kanban-filter-status" onchange="renderKanban()">
+      <option value="">All Status</option>
+      <option>Active</option>
+      <option>On Hold</option>
+    </select>
+  </div>
+  <div id="kanban-board" class="kanban-wrap"></div>
+</div>
+
+<!-- NEW / EDIT PROJECT MODAL -->
+<div id="modal-project" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-project-title">📥 Log New Project</div>
+      <button class="modal-close" onclick="closeModal('modal-project')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+
+        <div class="form-section-title">📌 Project Info</div>
+
+        <div class="form-group">
+          <label>Project Name <span class="required">*</span></label>
+          <input type="text" id="f-name" placeholder="e.g. Network Upgrade - SCG">
+        </div>
+        <div class="form-group">
+          <label>Customer / End-user <span class="required">*</span></label>
+          <input type="text" id="f-customer" placeholder="Customer company name">
+        </div>
+        <div class="form-group">
+          <label>Sales Person</label>
+          <input type="text" id="f-sales" placeholder="Name of sales representative">
+        </div>
+        <div class="form-group">
+          <label>Partner / Vendor</label>
+          <input type="text" id="f-partner" placeholder="Technology partner or vendor">
+        </div>
+
+        <div class="form-section-title">📥 Incoming Source</div>
+
+        <div class="form-group full">
+          <label>Received From <span class="required">*</span></label>
+          <div class="source-group">
+            <button class="source-btn active" id="src-Email" onclick="setSource('Email')">📧 Email</button>
+            <button class="source-btn" id="src-IM / Chat" onclick="setSource('IM / Chat')">💬 IM / Chat</button>
+            <button class="source-btn" id="src-Meeting" onclick="setSource('Meeting')">🗓️ Meeting</button>
+            <button class="source-btn" id="src-Phone" onclick="setSource('Phone')">📞 Phone</button>
+          </div>
+        </div>
+        <div class="form-group full">
+          <label>Source Reference <small style="color:var(--gray-500)">(email subject / meeting name / chat context)</small></label>
+          <input type="text" id="f-source-ref" placeholder="e.g. Fwd: Project Requirement - Server Upgrade Q3">
+        </div>
+        <div class="form-group">
+          <label>Date Received</label>
+          <input type="date" id="f-received-date">
+        </div>
+        <div class="form-group">
+          <label>Logged By</label>
+          <input type="text" id="f-logged-by" placeholder="Your name">
+        </div>
+
+        <div class="form-section-title">📋 Requirement Summary</div>
+
+        <div class="form-group full">
+          <label>Project Description / Requirement</label>
+          <textarea id="f-desc" placeholder="Summarize the requirement as captured from email / IM / meeting..."></textarea>
+        </div>
+
+        <div class="form-section-title">📈 Commercial & Timeline</div>
+
+        <div class="form-group">
+          <label>Estimated Deal Value</label>
+          <input type="number" id="f-value" placeholder="0" min="0">
+        </div>
+        <div class="form-group">
+          <label>Currency</label>
+          <select id="f-currency">
+            <option>THB</option>
+            <option>USD</option>
+            <option>SGD</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Win Probability (%)</label>
+          <input type="range" id="f-prob" min="0" max="100" value="30" oninput="document.getElementById('f-prob-display').textContent=this.value+'%'">
+          <div class="prob-display" id="f-prob-display">30%</div>
+        </div>
+        <div class="form-group">
+          <label>Current Phase</label>
+          <select id="f-phase">
+            <option>Lead / Inquiry</option>
+            <option>Qualification</option>
+            <option>Proposal / Solution Design</option>
+            <option>Presentation / POC</option>
+            <option>TOR Submitted</option>
+            <option>Closing</option>
+            <option>Won</option>
+            <option>Lost</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="f-status">
+            <option>Active</option>
+            <option>On Hold</option>
+            <option>Won</option>
+            <option>Lost</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Proposal Deadline</label>
+          <input type="date" id="f-proposal-deadline">
+        </div>
+        <div class="form-group">
+          <label>Customer Decision Date</label>
+          <input type="date" id="f-decision-date">
+        </div>
+        <div class="form-group">
+          <label>Expected Go-Live</label>
+          <input type="date" id="f-golive-date">
+        </div>
+        <div class="form-group">
+          <label>Initial Note / Remark</label>
+          <textarea id="f-note" placeholder="Any initial note or action required..." style="min-height:54px"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-project')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProject()">💾 Save Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- PROJECT DETAIL MODAL -->
+<div id="modal-detail" class="modal-overlay">
+  <div class="modal" style="max-width:820px">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="detail-title">Project Name</div>
+        <div id="detail-sub" style="font-size:12px;color:var(--gray-500);margin-top:2px"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal('modal-detail')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="detail-phase-stepper" class="phase-stepper"></div>
+      <div id="detail-header-info" class="detail-header-info"></div>
+      <div id="detail-desc" style="font-size:13px;color:var(--gray-700);background:var(--gray-50);padding:12px;border-radius:8px;margin-bottom:16px;line-height:1.6"></div>
+
+      <!-- Update Panel -->
+      <div class="update-panel">
+        <div class="update-panel-title">✏️ Update Project Status</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Move to Phase</label>
+            <select id="upd-phase">
+              <option>Lead / Inquiry</option>
+              <option>Qualification</option>
+              <option>Proposal / Solution Design</option>
+              <option>Presentation / POC</option>
+              <option>TOR Submitted</option>
+              <option>Closing</option>
+              <option>Won</option>
+              <option>Lost</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <select id="upd-status">
+              <option>Active</option>
+              <option>On Hold</option>
+              <option>Won</option>
+              <option>Lost</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Update Win Probability: <span id="upd-prob-display" style="color:var(--primary);font-weight:700">—</span></label>
+            <input type="range" id="upd-prob" min="0" max="100" value="30" oninput="document.getElementById('upd-prob-display').textContent=this.value+'%'">
+          </div>
+          <div class="form-group">
+            <label>Updated By</label>
+            <input type="text" id="upd-by" placeholder="Your name">
+          </div>
+          <div class="form-group full">
+            <label>Update Note / Action Taken</label>
+            <textarea id="upd-note" placeholder="What happened? What was discussed? Next steps..." style="min-height:60px"></textarea>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
+          <button class="btn btn-primary btn-sm" onclick="saveUpdate()">💾 Save Update</button>
+        </div>
+      </div>
+
+      <!-- Activity Log -->
+      <div class="update-log">
+        <div class="section-title" style="margin-top:16px">📜 Activity Log</div>
+        <div id="detail-log"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" onclick="editProject()">✏️ Edit Details</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteProject()">🗑️ Delete</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-detail')">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA STORE
+// ============================================================
+const PHASES = ['Lead / Inquiry','Qualification','Proposal / Solution Design','Presentation / POC','TOR Submitted','Closing','Won','Lost'];
+const PHASE_COLORS = {
+  'Lead / Inquiry':     '#6366f1',
+  'Qualification':      '#3b82f6',
+  'Proposal / Solution Design': '#0891b2',
+  'Presentation / POC': '#0d9488',
+  'TOR Submitted':      '#7c3aed',
+  'Closing':            '#d97706',
+  'Won':                '#16a34a',
+  'Lost':               '#dc2626'
+};
+const STATUS_CHIP = {
+  'Active':  'chip-blue',
+  'On Hold': 'chip-orange',
+  'Won':     'chip-green',
+  'Lost':    'chip-red'
+};
+const SOURCE_ICON = { 'Email':'📧', 'IM / Chat':'💬', 'Meeting':'🗓️', 'Phone':'📞' };
+
+let projects = JSON.parse(localStorage.getItem('presale_projects') || '[]');
+let currentProjectId = null;
+let selectedSource = 'Email';
+let editMode = false;
+
+function save() {
+  localStorage.setItem('presale_projects', JSON.stringify(projects));
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+function formatDate(d) {
+  if (!d) return '—';
+  const dt = new Date(d); if (isNaN(dt)) return d;
+  return dt.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' });
+}
+
+function daysUntil(d) {
+  if (!d) return null;
+  const diff = new Date(d) - new Date();
+  return Math.ceil(diff / 86400000);
+}
+
+function fmtVal(v, cur) {
+  if (!v || v == 0) return '—';
+  if (v >= 1000000) return (v/1000000).toFixed(1) + 'M ' + cur;
+  if (v >= 1000) return (v/1000).toFixed(0) + 'K ' + cur;
+  return v.toLocaleString() + ' ' + cur;
+}
+
+// ============================================================
+// PAGES
+// ============================================================
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  const tabs = {'dashboard':0,'projects':1,'pipeline':2};
+  document.querySelectorAll('.nav-tab')[tabs[p]].classList.add('active');
+  if (p === 'dashboard') renderDashboard();
+  if (p === 'projects') renderProjects();
+  if (p === 'pipeline') renderKanban();
+}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+function renderDashboard() {
+  const active = projects.filter(p => p.status === 'Active');
+  const won = projects.filter(p => p.status === 'Won');
+  const pipeline = active.reduce((s,p) => s + (parseFloat(p.value)||0) * (p.currency==='USD'?35:1), 0);
+  const weighted = active.reduce((s,p) => s + (parseFloat(p.value)||0)*(p.currency==='USD'?35:1)*(parseFloat(p.prob)||0)/100, 0);
+  const avgProb = active.length ? Math.round(active.reduce((s,p)=>s+(parseFloat(p.prob)||0),0)/active.length) : 0;
+
+  document.getElementById('kpi-grid').innerHTML = `
+    <div class="kpi-card"><div class="kpi-label">Total Projects</div><div class="kpi-value">${projects.length}</div><div class="kpi-sub">${active.length} active</div></div>
+    <div class="kpi-card green"><div class="kpi-label">Won Projects</div><div class="kpi-value">${won.length}</div><div class="kpi-sub">Win rate: ${projects.length ? Math.round(won.length/(won.length+(projects.filter(p=>p.status==='Lost').length)||1)*100) : 0}%</div></div>
+    <div class="kpi-card orange"><div class="kpi-label">Pipeline Value</div><div class="kpi-value">${pipeline>=1000000?(pipeline/1000000).toFixed(1)+'M':(pipeline/1000).toFixed(0)+'K'} ฿</div><div class="kpi-sub">Active deals (THB equiv)</div></div>
+    <div class="kpi-card"><div class="kpi-label">Weighted Pipeline</div><div class="kpi-value">${weighted>=1000000?(weighted/1000000).toFixed(1)+'M':(weighted/1000).toFixed(0)+'K'} ฿</div><div class="kpi-sub">Avg probability ${avgProb}%</div></div>
+    <div class="kpi-card red"><div class="kpi-label">On Hold</div><div class="kpi-value">${projects.filter(p=>p.status==='On Hold').length}</div><div class="kpi-sub">Requires attention</div></div>
+  `;
+
+  // Phase bar
+  const phaseCounts = {};
+  PHASES.forEach(ph => phaseCounts[ph] = projects.filter(p=>p.phase===ph).length);
+  const total = projects.length || 1;
+  const barHTML = PHASES.map(ph => {
+    const n = phaseCounts[ph];
+    return `<div class="phase-bar-seg" style="background:${PHASE_COLORS[ph]};min-width:${n?0:0}px;${n===0?'opacity:.3':''}" onclick="filterByPhase('${ph}')"><div class="seg-count">${n}</div><div style="font-size:9px;opacity:.85">${ph.split('/')[0].trim()}</div></div>`;
+  }).join('');
+  document.getElementById('phase-bar').innerHTML = barHTML;
+  document.getElementById('phase-legend').innerHTML = PHASES.map(ph =>
+    `<div class="phase-dot"><div class="phase-dot-color" style="background:${PHASE_COLORS[ph]}"></div>${ph}</div>`
+  ).join('');
+
+  // Deadlines
+  const today = new Date();
+  const urgent = projects.filter(p => {
+    const d = p.proposalDeadline || p.decisionDate;
+    if (!d) return false;
+    const days = daysUntil(d);
+    return days !== null && days <= 14 && days >= 0;
+  }).sort((a,b) => new Date(a.proposalDeadline||a.decisionDate) - new Date(b.proposalDeadline||b.decisionDate));
+
+  document.getElementById('deadline-list').innerHTML = urgent.length === 0
+    ? '<div style="color:var(--gray-400);font-size:13px;text-align:center;padding:20px">No urgent deadlines in next 14 days 🎉</div>'
+    : urgent.map(p => {
+        const d = p.proposalDeadline || p.decisionDate;
+        const days = daysUntil(d);
+        return `<div class="deadline-alert" style="margin-bottom:8px;cursor:pointer" onclick="openDetail('${p.id}')">
+          ⚠️ <b>${p.name}</b> — ${days===0?'TODAY':days+' days'} (${formatDate(d)})
+          <span style="margin-left:auto;font-size:10px;background:white;padding:2px 6px;border-radius:4px">${p.phase}</span>
+        </div>`;
+      }).join('');
+
+  // Activity feed
+  const allLogs = [];
+  projects.forEach(p => (p.history||[]).forEach(h => allLogs.push({...h, projectName:p.name, projectId:p.id})));
+  allLogs.sort((a,b) => new Date(b.date)-new Date(a.date));
+  const feed = allLogs.slice(0,8);
+  document.getElementById('activity-feed').innerHTML = feed.length === 0
+    ? '<li class="activity-item"><div style="color:var(--gray-400)">No activity yet. Add your first project!</div></li>'
+    : feed.map(h => `
+      <li class="activity-item" onclick="openDetail('${h.projectId}')" style="cursor:pointer">
+        <div class="activity-icon" style="background:${h.type==='created'?'#dbeafe':h.type==='update'?'#d1fae5':'#fef3c7'};font-size:14px">${h.type==='created'?'📥':h.type==='update'?'🔄':'📌'}</div>
+        <div>
+          <div class="activity-text"><b>${h.projectName}</b> — ${h.action}</div>
+          <div class="activity-meta">${h.note ? h.note.substring(0,60)+(h.note.length>60?'...':'') : ''}</div>
+          <div class="activity-meta">${formatDate(h.date.split('T')[0])} • ${h.by||'—'}</div>
+        </div>
+      </li>`).join('');
+
+  // Source breakdown
+  const srcCount = {'Email':0,'IM / Chat':0,'Meeting':0,'Phone':0};
+  projects.forEach(p => { if(srcCount[p.source]!==undefined) srcCount[p.source]++; });
+  const srcHTML = Object.entries(srcCount).map(([src,cnt]) => {
+    const pct = projects.length ? Math.round(cnt/projects.length*100) : 0;
+    return `<div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span>${SOURCE_ICON[src]} ${src}</span><span style="font-weight:700">${cnt} (${pct}%)</span>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+  document.getElementById('source-breakdown').innerHTML = srcHTML;
+}
+
+function filterByPhase(ph) {
+  showPage('projects');
+  document.getElementById('filter-phase').value = ph;
+  renderProjects();
+}
+
+// ============================================================
+// PROJECT LIST
+// ============================================================
+function renderProjects() {
+  const search = document.getElementById('search-input').value.toLowerCase();
+  const phase  = document.getElementById('filter-phase').value;
+  const status = document.getElementById('filter-status').value;
+  const source = document.getElementById('filter-source').value;
+
+  let filtered = projects.filter(p => {
+    if (search && !p.name.toLowerCase().includes(search) && !p.customer.toLowerCase().includes(search)) return false;
+    if (phase && p.phase !== phase) return false;
+    if (status && p.status !== status) return false;
+    if (source && p.source !== source) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    document.getElementById('project-list-container').innerHTML = `
+      <div class="empty-state"><div class="icon">📂</div><p>No projects found. Click <b>+ New Project</b> to log your first one.</p></div>`;
+    return;
+  }
+
+  const rows = filtered.map(p => {
+    const days = p.proposalDeadline ? daysUntil(p.proposalDeadline) : null;
+    const dlAlert = days !== null && days <= 7 ? `<span style="color:var(--danger);font-size:11px"> ⚠️${days}d</span>` : '';
+    return `<tr onclick="openDetail('${p.id}')">
+      <td><div style="font-weight:600">${p.name}</div><div style="font-size:11px;color:var(--gray-500)">${SOURCE_ICON[p.source]||''} ${p.sourceRef||p.source}</div></td>
+      <td>${p.customer}</td>
+      <td><span class="phase-badge" style="background:${PHASE_COLORS[p.phase]}22;color:${PHASE_COLORS[p.phase]};border:1px solid ${PHASE_COLORS[p.phase]}44">${p.phase}</span></td>
+      <td><span class="chip ${STATUS_CHIP[p.status]||'chip-gray'}">${p.status}</span></td>
+      <td style="font-weight:700;color:var(--primary)">${fmtVal(p.value,p.currency)}</td>
+      <td><span class="kc-prob ${p.prob>=70?'prob-high':p.prob>=40?'prob-mid':'prob-low'}">${p.prob||0}%</span></td>
+      <td>${formatDate(p.proposalDeadline)}${dlAlert}</td>
+      <td style="color:var(--gray-500)">${p.sales||'—'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('project-list-container').innerHTML = `
+    <table class="project-table">
+      <thead><tr>
+        <th>Project</th><th>Customer</th><th>Phase</th><th>Status</th>
+        <th>Deal Value</th><th>Prob.</th><th>Deadline</th><th>Sales</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+// ============================================================
+// KANBAN
+// ============================================================
+function renderKanban() {
+  const search = document.getElementById('kanban-search').value.toLowerCase();
+  const statusF = document.getElementById('kanban-filter-status').value;
+  const activePhases = PHASES.filter(p => p !== 'Won' && p !== 'Lost');
+  const special = ['Won','Lost'];
+  const allCols = [...activePhases,...special];
+
+  const board = document.getElementById('kanban-board');
+  board.innerHTML = allCols.map(phase => {
+    let cards = projects.filter(p => p.phase === phase);
+    if (search) cards = cards.filter(p => p.name.toLowerCase().includes(search) || p.customer.toLowerCase().includes(search));
+    if (statusF) cards = cards.filter(p => p.status === statusF);
+
+    const cardHTML = cards.length === 0
+      ? '<div style="color:var(--gray-400);font-size:12px;text-align:center;padding:12px">Empty</div>'
+      : cards.map(p => {
+          const statusCls = p.status==='Won'?'won':p.status==='Lost'?'lost':p.status==='On Hold'?'hold':'';
+          return `<div class="kanban-card ${statusCls}" onclick="openDetail('${p.id}')">
+            <div class="kc-name">${p.name}</div>
+            <div class="kc-customer">🏢 ${p.customer}</div>
+            <div class="kc-meta">
+              <span class="kc-value">${fmtVal(p.value,p.currency)}</span>
+              <span class="kc-prob ${p.prob>=70?'prob-high':p.prob>=40?'prob-mid':'prob-low'}">${p.prob||0}%</span>
+            </div>
+            <div><span class="kc-source-badge">${SOURCE_ICON[p.source]||''} ${p.source}</span>
+              ${p.proposalDeadline && daysUntil(p.proposalDeadline)<=7 ? `<span class="kc-source-badge" style="color:var(--danger)">⚠️ DL:${daysUntil(p.proposalDeadline)}d</span>`:''}
+            </div>
+          </div>`;
+        }).join('');
+
+    return `<div class="kanban-col">
+      <div class="kanban-col-header">
+        <span style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:${PHASE_COLORS[phase]};display:inline-block"></span>${phase}</span>
+        <span class="kanban-count">${cards.length}</span>
+      </div>
+      ${cardHTML}
+    </div>`;
+  }).join('');
+}
+
+// ============================================================
+// NEW / EDIT PROJECT MODAL
+// ============================================================
+function setSource(src) {
+  selectedSource = src;
+  document.querySelectorAll('.source-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('src-'+src).classList.add('active');
+}
+
+function openNewProject() {
+  editMode = false;
+  currentProjectId = null;
+  document.getElementById('modal-project-title').textContent = '📥 Log New Project';
+  clearForm();
+  document.getElementById('modal-project').classList.add('open');
+}
+
+function clearForm() {
+  ['f-name','f-customer','f-sales','f-partner','f-source-ref','f-logged-by','f-desc','f-note'].forEach(id => document.getElementById(id).value='');
+  ['f-received-date','f-proposal-deadline','f-decision-date','f-golive-date'].forEach(id => document.getElementById(id).value=new Date().toISOString().split('T')[0]);
+  document.getElementById('f-value').value='';
+  document.getElementById('f-prob').value=30;
+  document.getElementById('f-prob-display').textContent='30%';
+  document.getElementById('f-currency').value='THB';
+  document.getElementById('f-phase').value='Lead / Inquiry';
+  document.getElementById('f-status').value='Active';
+  setSource('Email');
+}
+
+function saveProject() {
+  const name = document.getElementById('f-name').value.trim();
+  const customer = document.getElementById('f-customer').value.trim();
+  if (!name || !customer) { alert('Project Name and Customer are required.'); return; }
+
+  const now = new Date().toISOString();
+  if (editMode && currentProjectId) {
+    const p = projects.find(x=>x.id===currentProjectId);
+    const old = {...p};
+    p.name=name; p.customer=customer; p.sales=document.getElementById('f-sales').value;
+    p.partner=document.getElementById('f-partner').value;
+    p.source=selectedSource; p.sourceRef=document.getElementById('f-source-ref').value;
+    p.receivedDate=document.getElementById('f-received-date').value;
+    p.loggedBy=document.getElementById('f-logged-by').value;
+    p.desc=document.getElementById('f-desc').value;
+    p.value=document.getElementById('f-value').value;
+    p.currency=document.getElementById('f-currency').value;
+    p.prob=document.getElementById('f-prob').value;
+    p.phase=document.getElementById('f-phase').value;
+    p.status=document.getElementById('f-status').value;
+    p.proposalDeadline=document.getElementById('f-proposal-deadline').value;
+    p.decisionDate=document.getElementById('f-decision-date').value;
+    p.goLive=document.getElementById('f-golive-date').value;
+    p.history.push({date:now,type:'edit',action:'Project details edited',note:document.getElementById('f-note').value,by:p.loggedBy});
+  } else {
+    const p = {
+      id: uid(), name, customer,
+      sales: document.getElementById('f-sales').value,
+      partner: document.getElementById('f-partner').value,
+      source: selectedSource,
+      sourceRef: document.getElementById('f-source-ref').value,
+      receivedDate: document.getElementById('f-received-date').value,
+      loggedBy: document.getElementById('f-logged-by').value,
+      desc: document.getElementById('f-desc').value,
+      value: document.getElementById('f-value').value,
+      currency: document.getElementById('f-currency').value,
+      prob: document.getElementById('f-prob').value,
+      phase: document.getElementById('f-phase').value,
+      status: document.getElementById('f-status').value,
+      proposalDeadline: document.getElementById('f-proposal-deadline').value,
+      decisionDate: document.getElementById('f-decision-date').value,
+      goLive: document.getElementById('f-golive-date').value,
+      createdAt: now,
+      history: [{date:now,type:'created',action:'Project logged',note:document.getElementById('f-note').value,by:document.getElementById('f-logged-by').value}]
+    };
+    projects.unshift(p);
+  }
+  save(); closeModal('modal-project');
+  renderDashboard(); renderProjects(); renderKanban();
+}
+
+// ============================================================
+// DETAIL MODAL
+// ============================================================
+function openDetail(id) {
+  currentProjectId = id;
+  const p = projects.find(x=>x.id===id);
+  if (!p) return;
+
+  document.getElementById('detail-title').textContent = p.name;
+  document.getElementById('detail-sub').innerHTML = `🏢 ${p.customer} &nbsp;|&nbsp; ${SOURCE_ICON[p.source]||''} ${p.source} ${p.sourceRef?'— '+p.sourceRef:''} &nbsp;|&nbsp; 📅 Received: ${formatDate(p.receivedDate)}`;
+
+  // Phase stepper
+  const activePhases = PHASES.filter(x=>x!=='Won'&&x!=='Lost');
+  const curIdx = activePhases.indexOf(p.phase);
+  let stepHTML = '';
+  activePhases.forEach((ph,i) => {
+    const cls = p.status==='Won'?'done': i < curIdx ? 'done' : i === curIdx ? 'current' : '';
+    if (i > 0) stepHTML += `<div class="phase-connector ${i<=curIdx&&p.status!=='Lost'?'done':''}"></div>`;
+    stepHTML += `<div class="phase-step-wrap"><div class="phase-step-circle ${cls}" onclick="quickPhase('${ph}')">${i+1}</div><div class="phase-step-label" style="max-width:60px">${ph.split('/')[0].trim()}</div></div>`;
+  });
+  if (p.status==='Won') stepHTML += `<div class="phase-connector done"></div><div class="phase-step-wrap"><div class="phase-step-circle done">🏆</div><div class="phase-step-label">Won</div></div>`;
+  if (p.status==='Lost') stepHTML += `<div class="phase-connector"></div><div class="phase-step-wrap"><div class="phase-step-circle" style="border-color:var(--danger);color:var(--danger)">✗</div><div class="phase-step-label">Lost</div></div>`;
+  document.getElementById('detail-phase-stepper').innerHTML = stepHTML;
+
+  // Info grid
+  const days = p.proposalDeadline ? daysUntil(p.proposalDeadline) : null;
+  document.getElementById('detail-header-info').innerHTML = `
+    <div class="detail-info-item"><div class="dil">Status</div><div class="div-val"><span class="chip ${STATUS_CHIP[p.status]||'chip-gray'}">${p.status}</span></div></div>
+    <div class="detail-info-item"><div class="dil">Deal Value</div><div class="div-val" style="color:var(--primary)">${fmtVal(p.value,p.currency)}</div></div>
+    <div class="detail-info-item"><div class="dil">Win Probability</div><div class="div-val"><span class="kc-prob ${p.prob>=70?'prob-high':p.prob>=40?'prob-mid':'prob-low'}">${p.prob||0}%</span></div></div>
+    <div class="detail-info-item"><div class="dil">Sales Person</div><div class="div-val">${p.sales||'—'}</div></div>
+    <div class="detail-info-item"><div class="dil">Partner / Vendor</div><div class="div-val">${p.partner||'—'}</div></div>
+    <div class="detail-info-item"><div class="dil">Proposal Deadline</div><div class="div-val" style="${days!==null&&days<=7?'color:var(--danger)':''}">${formatDate(p.proposalDeadline)} ${days!==null&&days<=7?'⚠️':''}</div></div>
+    <div class="detail-info-item"><div class="dil">Decision Date</div><div class="div-val">${formatDate(p.decisionDate)}</div></div>
+    <div class="detail-info-item"><div class="dil">Expected Go-Live</div><div class="div-val">${formatDate(p.goLive)}</div></div>
+    <div class="detail-info-item"><div class="dil">Logged By</div><div class="div-val">${p.loggedBy||'—'}</div></div>
+  `;
+
+  document.getElementById('detail-desc').innerHTML = `<b>📋 Requirement:</b> ${p.desc||'<span style="color:var(--gray-400)">No description</span>'}`;
+
+  // Pre-fill update panel
+  document.getElementById('upd-phase').value = p.phase;
+  document.getElementById('upd-status').value = p.status;
+  document.getElementById('upd-prob').value = p.prob||30;
+  document.getElementById('upd-prob-display').textContent = (p.prob||30)+'%';
+  document.getElementById('upd-note').value = '';
+  document.getElementById('upd-by').value = '';
+
+  // Log
+  const logs = [...(p.history||[])].reverse();
+  document.getElementById('detail-log').innerHTML = logs.length === 0
+    ? '<div style="color:var(--gray-400);font-size:13px">No history yet.</div>'
+    : logs.map(h => `
+      <div class="log-entry">
+        <div class="log-dot" style="background:${h.type==='created'?'var(--primary)':h.type==='update'?'var(--success)':'var(--warning)'}"></div>
+        <div class="log-content">
+          <div class="log-action">${h.action}</div>
+          ${h.note?`<div class="log-note">${h.note}</div>`:''}
+          <div class="log-meta">${formatDate(h.date.split('T')[0])} ${h.date.split('T')[1]?h.date.split('T')[1].slice(0,5):''} &nbsp;•&nbsp; ${h.by||'—'}</div>
+        </div>
+      </div>`).join('');
+
+  document.getElementById('modal-detail').classList.add('open');
+}
+
+function quickPhase(ph) {
+  document.getElementById('upd-phase').value = ph;
+}
+
+function saveUpdate() {
+  const p = projects.find(x=>x.id===currentProjectId);
+  if (!p) return;
+  const newPhase = document.getElementById('upd-phase').value;
+  const newStatus = document.getElementById('upd-status').value;
+  const newProb = document.getElementById('upd-prob').value;
+  const note = document.getElementById('upd-note').value;
+  const by = document.getElementById('upd-by').value;
+
+  const changes = [];
+  if (newPhase !== p.phase) changes.push(`Phase: ${p.phase} → ${newPhase}`);
+  if (newStatus !== p.status) changes.push(`Status: ${p.status} → ${newStatus}`);
+  if (newProb !== String(p.prob)) changes.push(`Win Prob: ${p.prob}% → ${newProb}%`);
+
+  p.phase = newPhase; p.status = newStatus; p.prob = newProb;
+  p.history.push({
+    date: new Date().toISOString(),
+    type: 'update',
+    action: changes.length ? changes.join(' | ') : 'Status reviewed',
+    note, by
+  });
+  save();
+  openDetail(p.id); // refresh
+  renderDashboard(); renderProjects(); renderKanban();
+}
+
+function editProject() {
+  const p = projects.find(x=>x.id===currentProjectId);
+  if (!p) return;
+  editMode = true;
+  closeModal('modal-detail');
+  document.getElementById('modal-project-title').textContent = '✏️ Edit Project';
+  document.getElementById('f-name').value = p.name;
+  document.getElementById('f-customer').value = p.customer;
+  document.getElementById('f-sales').value = p.sales||'';
+  document.getElementById('f-partner').value = p.partner||'';
+  document.getElementById('f-source-ref').value = p.sourceRef||'';
+  document.getElementById('f-received-date').value = p.receivedDate||'';
+  document.getElementById('f-logged-by').value = p.loggedBy||'';
+  document.getElementById('f-desc').value = p.desc||'';
+  document.getElementById('f-note').value = '';
+  document.getElementById('f-value').value = p.value||'';
+  document.getElementById('f-currency').value = p.currency||'THB';
+  document.getElementById('f-prob').value = p.prob||30;
+  document.getElementById('f-prob-display').textContent = (p.prob||30)+'%';
+  document.getElementById('f-phase').value = p.phase;
+  document.getElementById('f-status').value = p.status;
+  document.getElementById('f-proposal-deadline').value = p.proposalDeadline||'';
+  document.getElementById('f-decision-date').value = p.decisionDate||'';
+  document.getElementById('f-golive-date').value = p.goLive||'';
+  setSource(p.source||'Email');
+  document.getElementById('modal-project').classList.add('open');
+}
+
+function deleteProject() {
+  const p = projects.find(x=>x.id===currentProjectId);
+  if (!p) return;
+  if (!confirm(`Delete "${p.name}"? This cannot be undone.`)) return;
+  projects = projects.filter(x=>x.id!==currentProjectId);
+  save(); closeModal('modal-detail');
+  renderDashboard(); renderProjects(); renderKanban();
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+// Close modal on overlay click
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+});
+
+// ============================================================
+// SAMPLE DATA (load if empty)
+// ============================================================
+if (projects.length === 0) {
+  const today = new Date();
+  const d = (offset) => { const dt = new Date(today); dt.setDate(dt.getDate()+offset); return dt.toISOString().split('T')[0]; };
+  projects = [
+    { id:uid(), name:'Enterprise Network Upgrade - SCG', customer:'SCG Chemicals', sales:'Somchai W.', partner:'Cisco', source:'Email', sourceRef:'Fwd: RFQ - Network Infra Upgrade Q2', receivedDate:d(-10), loggedBy:'Folk', desc:'Customer requires full campus network refresh including core, distribution, and access layer switches. 3 buildings, ~500 users.', value:4500000, currency:'THB', prob:65, phase:'Proposal / Solution Design', status:'Active', proposalDeadline:d(5), decisionDate:d(20), goLive:d(90), createdAt:new Date(Date.now()-10*86400000).toISOString(),
+      history:[{date:new Date(Date.now()-10*86400000).toISOString(),type:'created',action:'Project logged',note:'Received from Somchai via email. Deadline is urgent.',by:'Folk'},{date:new Date(Date.now()-5*86400000).toISOString(),type:'update',action:'Phase: Lead / Inquiry → Qualification | Phase: Qualification → Proposal / Solution Design',note:'Qualified - budget confirmed 4.5M THB. Moving to solution design.',by:'Folk'}] },
+    { id:uid(), name:'Cloud Migration - PTT Group', customer:'PTT Digital', sales:'Natcha L.', partner:'AWS', source:'Meeting', sourceRef:'Agenda: Q2 IT Strategy Meeting', receivedDate:d(-20), loggedBy:'Folk', desc:'PTT wants to migrate 3 on-prem apps to AWS. Need full architecture design, cost estimate, and migration plan.', value:8000000, currency:'THB', prob:45, phase:'Qualification', status:'Active', proposalDeadline:d(14), decisionDate:d(45), goLive:d(180), createdAt:new Date(Date.now()-20*86400000).toISOString(),
+      history:[{date:new Date(Date.now()-20*86400000).toISOString(),type:'created',action:'Project logged',note:'Captured from IT strategy meeting. Decision maker is CTO.',by:'Folk'}] },
+    { id:uid(), name:'Security SOC Setup - Bangkok Hospital', customer:'Bangkok Hospital Group', sales:'Krit P.', partner:'Fortinet', source:'IM / Chat', sourceRef:'Teams: #presales-channel - Krit P.', receivedDate:d(-3), loggedBy:'Folk', desc:'Hospital needs 24/7 SOC monitoring service with SIEM deployment. PDPA compliance is a key driver.', value:2800000, currency:'THB', prob:30, phase:'Lead / Inquiry', status:'Active', proposalDeadline:d(21), decisionDate:d(60), goLive:d(120), createdAt:new Date(Date.now()-3*86400000).toISOString(),
+      history:[{date:new Date(Date.now()-3*86400000).toISOString(),type:'created',action:'Project logged',note:'Krit pinged on Teams. Customer is evaluating 3 vendors.',by:'Folk'}] },
+    { id:uid(), name:'ERP Integration - Mitr Phol', customer:'Mitr Phol Sugar', sales:'Aom S.', partner:'SAP', source:'Email', sourceRef:'RE: SAP Integration Scoping', receivedDate:d(-30), loggedBy:'Folk', desc:'Integration between SAP S/4HANA and legacy manufacturing system. Need middleware solution and API design.', value:3200000, currency:'THB', prob:75, phase:'TOR Submitted', status:'Active', proposalDeadline:d(2), decisionDate:d(15), goLive:d(150), createdAt:new Date(Date.now()-30*86400000).toISOString(),
+      history:[{date:new Date(Date.now()-30*86400000).toISOString(),type:'created',action:'Project logged',note:'',by:'Folk'},{date:new Date(Date.now()-15*86400000).toISOString(),type:'update',action:'Phase: Lead / Inquiry → Proposal / Solution Design',note:'Presented architecture. Customer positive.',by:'Folk'},{date:new Date(Date.now()-5*86400000).toISOString(),type:'update',action:'Phase: Proposal / Solution Design → TOR Submitted',note:'TOR submitted to procurement. Awaiting evaluation.',by:'Folk'}] },
+    { id:uid(), name:'Wi-Fi Campus Expansion - KMUTT', customer:'KMUTT University', sales:'Dang R.', partner:'Aruba HPE', source:'Phone', sourceRef:'Call with Dang - KMUTT Campus IT', receivedDate:d(-45), loggedBy:'Folk', desc:'University expanding Wi-Fi to 5 new buildings. Need design, supply, install, and 3-year support.', value:1800000, currency:'THB', prob:90, phase:'Closing', status:'Active', proposalDeadline:d(-2), decisionDate:d(3), goLive:d(60), createdAt:new Date(Date.now()-45*86400000).toISOString(),
+      history:[{date:new Date(Date.now()-45*86400000).toISOString(),type:'created',action:'Project logged',note:'',by:'Folk'},{date:new Date(Date.now()-20*86400000).toISOString(),type:'update',action:'Phase: Proposal / Solution Design → Presentation / POC',note:'Demo done. Very positive.',by:'Folk'},{date:new Date(Date.now()-7*86400000).toISOString(),type:'update',action:'Phase: Presentation / POC → Closing | Win Prob: 60% → 90%',note:'Price negotiation in final round. Looks very good.',by:'Folk'}] }
+  ];
+  save();
+}
+
+// ============================================================
+// INIT
+// ============================================================
+renderDashboard();
+</script>
+</body>
+</html>
